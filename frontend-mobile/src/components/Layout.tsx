@@ -52,7 +52,7 @@ function titleFor(pathname: string): string | null {
 }
 
 export default function Layout({ children }: { children: ReactNode }) {
-  const { isLoggedIn, profile, storageError } = useApp();
+  const { isLoggedIn, profile, storageError, authChecking } = useApp();
   const { unreadCount } = useMatchNotifications();
   const { pathname, key: locationKey, state: locationState } = useLocation();
   const navigate = useNavigate();
@@ -107,7 +107,9 @@ export default function Layout({ children }: { children: ReactNode }) {
   const isTabRoot = tabRoots.includes(pathname);
   const title = titleFor(pathname);
   const isAuthScreen = pathname === '/login' || pathname === '/signup';
-  const showTabBar = !isAuthScreen && !hideTabBarOn.some((pattern) => matchPath(pattern, pathname));
+  const isSplashScreen = authChecking === true;
+  const isChromeless = isAuthScreen || isSplashScreen;
+  const showTabBar = !isChromeless && !hideTabBarOn.some((pattern) => matchPath(pattern, pathname));
   // React Router gives the entry the app was opened on the key 'default'; there is nothing in-app to go back to.
   const goBack = () => {
     const isProfileSection = pathname === '/mypage/settings' || pathname === '/mypage/badges';
@@ -117,9 +119,9 @@ export default function Layout({ children }: { children: ReactNode }) {
     else navigate(-1);
   };
 
-  return <div className={`app-shell${showTabBar ? ' has-tabbar' : ''}${isAuthScreen ? ' auth-screen' : ''}`}>
+  return <div className={`app-shell${showTabBar ? ' has-tabbar' : ''}${isChromeless ? ' auth-screen' : ''}`}>
     <a className="skip-link" href="#main-content">본문 바로가기</a>
-    {!isAuthScreen && <header className="app-bar">
+    {!isChromeless && <header className="app-bar">
       <div className="app-bar-leading">
         {isTabRoot
           ? isHome ? <Link to="/" aria-label="LOST QUEST 홈"><Logo /></Link> : <strong className="app-bar-title">{title}</strong>

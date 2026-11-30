@@ -31,12 +31,21 @@
 }
 .auth-brand-block {
   display:flex; flex-direction:column; align-items:center; text-align:center;
-  gap:18px; margin-bottom:36px;
+  gap:14px; margin-bottom:32px;
+}
+.auth-app-symbol {
+  width:68px; height:68px; border-radius:20px; background:#15364e;
+  display:grid; place-items:center;
+  box-shadow:0 14px 30px #15364e2b, inset 0 1px 0 #ffffff24;
+}
+.auth-brand-copy { display:flex; flex-direction:column; align-items:center; gap:8px; }
+.auth-brand-wordmark {
+  font-size:1.6875rem; font-weight:850; letter-spacing:-.045em; color:#15364e; line-height:1.2;
 }
 .auth-brand-block .brand { font-size:1.75rem; justify-content:center; }
 .auth-brand-block .brand-mark svg { width:40px; height:40px; }
 .auth-tagline {
-  margin:0; color:#5f788c; font-size:1.0625rem; line-height:1.65; font-weight:500;
+  margin:0; color:#5f788c; font-size:0.9375rem; line-height:1.65; font-weight:500;
   letter-spacing:-.02em;
 }
 .auth-entry-stack { display:flex; flex-direction:column; gap:12px; width:100%; }

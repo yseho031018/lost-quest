@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Check, LockKeyhole, Mail, UserRound } from 'lucide-react'
 import GoogleSignInButton from '../components/GoogleSignInButton'
-import Logo from '../components/Logo'
 import { useApp } from '../context/AppContext'
 import { ApiClientError } from '../services/apiClient'
 import { describeAuthError } from '../services/authApi'
@@ -33,8 +32,8 @@ export default function AuthPage() {
   const [googleCredential, setGoogleCredential] = useState<string | null>(null)
   const [googleEmail, setGoogleEmail] = useState('')
   const params = new URLSearchParams(location.search)
-  const requestedPath = params.get('returnTo') || '/mypage'
-  const returnTo = requestedPath.startsWith('/') && !requestedPath.startsWith('//') && !requestedPath.includes('\\') ? requestedPath : '/mypage'
+  const requestedPath = params.get('returnTo') || '/'
+  const returnTo = requestedPath.startsWith('/') && !requestedPath.startsWith('//') && !requestedPath.includes('\\') ? requestedPath : '/'
   const authSearch = params.has('returnTo') ? `?returnTo=${encodeURIComponent(returnTo)}` : ''
 
   useEffect(() => {
@@ -96,8 +95,16 @@ export default function AuthPage() {
 
   const brandHeader = (
     <div className="auth-brand-block">
-      <Logo />
-      <p className="auth-tagline">잃어버린 순간에서,<br />다시 만나는 순간까지.</p>
+      <span className="auth-app-symbol" aria-hidden="true">
+        <svg width="38" height="38" viewBox="0 0 40 40" fill="none">
+          <path d="M20 8c-5.3 0-9 3.8-9 8.8 0 6.6 9 14.7 9 14.7s9-8.1 9-14.7c0-5-3.7-8.8-9-8.8Z" fill="#4790ff" />
+          <circle cx="20" cy="16.8" r="3.2" fill="#fff" />
+        </svg>
+      </span>
+      <div className="auth-brand-copy">
+        <strong className="auth-brand-wordmark">LOST QUEST<span className="brand-dot">.</span></strong>
+        <p className="auth-tagline">내 주변 분실·습득물 통합 탐색<br />잃어버린 순간에서, 다시 만나는 순간까지</p>
+      </div>
     </div>
   )
 
