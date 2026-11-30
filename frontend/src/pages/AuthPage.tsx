@@ -8,7 +8,8 @@ import { useApp } from '../context/AppContext'
 import { ApiClientError } from '../services/apiClient'
 import { describeAuthError } from '../services/authApi'
 import { EMAIL_MESSAGE, isValidSignupEmail } from '../services/emailValidation'
-import { decodeKakaoState, kakaoRedirectUri } from '../services/kakaoIdentity'
+import { loadAuthSession } from '../services/authSession'
+import { claimKakaoAuthorizationCode, decodeKakaoState, kakaoRedirectUri } from '../services/kakaoIdentity'
 import './JourneyPages.css'
 
 type SocialPending =
@@ -44,12 +45,15 @@ export default function AuthPage() {
   }, [isSignup])
 
   useEffect(() => {
-    if (isLoggedIn || isSignup || !kakaoCode || submitting) return
+    if (isLoggedIn || isSignup || !kakaoCode) return
     if (kakaoError) {
       setError('카카오 로그인을 취소했거나 완료하지 못했어요.')
       navigate(`/login${authSearch}`, { replace: true })
       return
     }
+    // Authorization codes are single-use; StrictMode remount must not exchange twice.
+    if (!claimKakaoAuthorizationCode(kakaoCode)) return
+    navigate(`/login${authSearch}`, { replace: true })
     void continueWithKakaoCode(kakaoCode)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once when Kakao redirects back with ?code=
   }, [kakaoCode])
@@ -119,7 +123,6 @@ export default function AuthPage() {
     try {
       const redirectUri = kakaoRedirectUri()
       const result = await loginWithKakao({ authorizationCode, redirectUri })
-      navigate(`/login${authSearch}`, { replace: true })
       if (result.status === 'EMAIL_REQUIRED') {
         if (!result.providerAccessToken) {
           setError('카카오 계정 이메일을 확인하지 못했어요. 다시 시도해 주세요.')
@@ -131,6 +134,11 @@ export default function AuthPage() {
       setSocialPending(null); setSocialEmail(''); setPassword('')
       navigate(returnTo, { replace: true })
     } catch (caught) {
+      // A racing duplicate exchange can fail after the first already saved the session.
+      if (loadAuthSession()) {
+        navigate(returnTo, { replace: true })
+        return
+      }
       setError(describeAuthError(caught))
       navigate(`/login${authSearch}`, { replace: true })
     } finally {
