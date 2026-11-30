@@ -7,6 +7,7 @@ import { useApp } from '../context/AppContext'
 import { ApiClientError } from '../services/apiClient'
 import { describeAuthError } from '../services/authApi'
 import { EMAIL_MESSAGE, isValidSignupEmail } from '../services/emailValidation'
+import { kakaoRedirectUri } from '../services/kakaoIdentity'
 import './JourneyPages.css'
 
 type SocialPending =
@@ -29,14 +30,28 @@ export default function AuthPage() {
   const [socialPending, setSocialPending] = useState<SocialPending | null>(null)
   const [socialEmail, setSocialEmail] = useState('')
   const params = new URLSearchParams(location.search)
-  const requestedPath = params.get('returnTo') || '/'
+  const kakaoCode = params.get('code')
+  const kakaoState = params.get('state')
+  const kakaoError = params.get('error')
+  const requestedPath = params.get('returnTo') || (kakaoState?.startsWith('/') ? kakaoState : '/') || '/'
   const returnTo = requestedPath.startsWith('/') && !requestedPath.startsWith('//') && !requestedPath.includes('\\') ? requestedPath : '/'
-  const authSearch = params.has('returnTo') ? `?returnTo=${encodeURIComponent(returnTo)}` : ''
+  const authSearch = params.has('returnTo') || (kakaoState?.startsWith('/') ?? false) ? `?returnTo=${encodeURIComponent(returnTo)}` : ''
 
   useEffect(() => {
     setShowPasswordLogin(false)
     setError('')
   }, [isSignup])
+
+  useEffect(() => {
+    if (isLoggedIn || isSignup || !kakaoCode || submitting) return
+    if (kakaoError) {
+      setError('카카오 로그인을 취소했거나 완료하지 못했어요.')
+      navigate(`/login${authSearch}`, { replace: true })
+      return
+    }
+    void continueWithKakaoCode(kakaoCode)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once when Kakao redirects back with ?code=
+  }, [kakaoCode])
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
@@ -78,12 +93,13 @@ export default function AuthPage() {
     }
   }
 
-  async function continueWithKakao(accessToken: string, enteredEmail?: string) {
+  async function continueWithKakaoAccessToken(accessToken: string, enteredEmail?: string) {
     if (submitting) return
     setSubmitting(true); setError('')
     try {
-      if (await loginWithKakao(accessToken, enteredEmail) === 'EMAIL_REQUIRED') {
-        setSocialPending({ provider: 'kakao', accessToken })
+      const result = await loginWithKakao(enteredEmail === undefined ? { accessToken } : { accessToken, email: enteredEmail })
+      if (result.status === 'EMAIL_REQUIRED') {
+        setSocialPending({ provider: 'kakao', accessToken: result.providerAccessToken || accessToken })
         return
       }
       setSocialPending(null); setSocialEmail(''); setPassword('')
@@ -96,13 +112,38 @@ export default function AuthPage() {
     }
   }
 
+  async function continueWithKakaoCode(authorizationCode: string) {
+    if (submitting) return
+    setSubmitting(true); setError('')
+    try {
+      const redirectUri = kakaoRedirectUri()
+      const result = await loginWithKakao({ authorizationCode, redirectUri })
+      navigate(`/login${authSearch}`, { replace: true })
+      if (result.status === 'EMAIL_REQUIRED') {
+        if (!result.providerAccessToken) {
+          setError('카카오 계정 이메일을 확인하지 못했어요. 다시 시도해 주세요.')
+          return
+        }
+        setSocialPending({ provider: 'kakao', accessToken: result.providerAccessToken })
+        return
+      }
+      setSocialPending(null); setSocialEmail(''); setPassword('')
+      navigate(returnTo, { replace: true })
+    } catch (caught) {
+      setError(describeAuthError(caught))
+      navigate(`/login${authSearch}`, { replace: true })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   function submitSocialEmail(event: React.FormEvent) {
     event.preventDefault()
     if (!socialPending) return
     if (!socialEmail.trim()) { setError('이메일을 입력해 주세요.'); return }
     if (!isValidSignupEmail(socialEmail)) { setError(EMAIL_MESSAGE); return }
     if (socialPending.provider === 'google') void continueWithGoogle(socialPending.credential, socialEmail)
-    else void continueWithKakao(socialPending.accessToken, socialEmail)
+    else void continueWithKakaoAccessToken(socialPending.accessToken, socialEmail)
   }
 
   function cancelSocialSignup() {
@@ -209,7 +250,7 @@ export default function AuthPage() {
           {brandHeader}
           <div className="auth-entry-stack">
             <GoogleSignInButton variant="entry" mode="signin" disabled={submitting} onCredential={credential => void continueWithGoogle(credential)} />
-            <KakaoSignInButton disabled={submitting} onAccessToken={token => void continueWithKakao(token)} />
+            <KakaoSignInButton disabled={submitting} state={returnTo === '/' ? '' : returnTo} />
             <button
               type="button"
               className="auth-entry-btn auth-entry-general"

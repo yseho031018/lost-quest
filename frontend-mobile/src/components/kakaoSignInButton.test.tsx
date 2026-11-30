@@ -20,47 +20,45 @@ afterEach(() => {
 
 it('renders nothing when no Kakao JS key is configured', async () => {
   vi.stubEnv('VITE_KAKAO_JS_KEY', '');
-  await act(async () => root.render(<KakaoSignInButton onAccessToken={vi.fn()} />));
+  await act(async () => root.render(<KakaoSignInButton />));
   expect(container.innerHTML).toBe('');
 });
 
-it('requests a Kakao access token and passes it on', async () => {
+it('starts Kakao authorize with the login redirect URI', async () => {
   vi.stubEnv('VITE_KAKAO_JS_KEY', ' kakao-js-key ');
-  const login = vi.fn((options: { success: (auth: { access_token?: string }) => void }) => {
-    options.success({ access_token: 'kakao-access-token' });
-  });
+  const authorize = vi.fn();
   window.Kakao = {
     isInitialized: () => true,
     init: vi.fn(),
-    Auth: { login },
+    Auth: { authorize },
   } satisfies KakaoSdk;
-  const onAccessToken = vi.fn();
 
-  await act(async () => root.render(<KakaoSignInButton onAccessToken={onAccessToken} />));
+  await act(async () => root.render(<KakaoSignInButton state="/search" />));
   expect(container.querySelector('.auth-entry-kakao')?.textContent).toContain('카카오로 시작하기');
 
   await act(async () => {
     container.querySelector<HTMLButtonElement>('.auth-entry-kakao')?.click();
   });
 
-  expect(login).toHaveBeenCalled();
-  expect(onAccessToken).toHaveBeenCalledWith('kakao-access-token');
+  expect(authorize).toHaveBeenCalledWith(expect.objectContaining({
+    redirectUri: `${window.location.origin}/login`,
+    scope: 'account_email,profile_nickname',
+    state: '/search',
+  }));
 });
 
-it('explains when Kakao login fails', async () => {
+it('explains when Kakao authorize is missing', async () => {
   vi.stubEnv('VITE_KAKAO_JS_KEY', 'kakao-js-key');
   window.Kakao = {
     isInitialized: () => true,
     init: vi.fn(),
-    Auth: {
-      login: options => options.fail({ error_description: 'user cancelled' }),
-    },
-  } satisfies KakaoSdk;
+    Auth: { authorize: undefined as unknown as KakaoSdk['Auth']['authorize'] },
+  };
 
-  await act(async () => root.render(<KakaoSignInButton onAccessToken={vi.fn()} />));
+  await act(async () => root.render(<KakaoSignInButton />));
   await act(async () => {
     container.querySelector<HTMLButtonElement>('.auth-entry-kakao')?.click();
   });
 
-  expect(container.querySelector('[role="status"]')?.textContent).toContain('카카오 로그인을 완료하지 못했어요');
+  expect(container.querySelector('[role="status"]')?.textContent).toContain('Kakao Auth.authorize is unavailable');
 });

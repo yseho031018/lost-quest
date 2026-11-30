@@ -72,18 +72,33 @@ export async function googleLogin(credential: string, email?: string, config: Re
   return { status: 'SIGNED_IN', login: parseLoginResult(value) };
 }
 
-export type KakaoLoginResult = { status: 'SIGNED_IN'; login: LoginResult } | { status: 'EMAIL_REQUIRED' };
+export type KakaoLoginResult =
+  | { status: 'SIGNED_IN'; login: LoginResult }
+  | { status: 'EMAIL_REQUIRED'; providerAccessToken?: string };
+
+export type KakaoLoginInput =
+  | { accessToken: string; email?: string }
+  | { authorizationCode: string; redirectUri: string; email?: string };
 
 /**
- * Exchanges a Kakao access token for our session. EMAIL_REQUIRED means Kakao gave no verified email for a new
- * account and nothing was saved: call again with the same access token and an email the user entered.
+ * Signs in with a Kakao access token or an OAuth authorization code. EMAIL_REQUIRED means Kakao gave no verified
+ * email for a new account: call again with providerAccessToken (or accessToken) and the email the user entered.
  */
-export async function kakaoLogin(accessToken: string, email?: string, config: RequestConfig = {}): Promise<KakaoLoginResult> {
-  const enteredEmail = email?.trim();
+export async function kakaoLogin(input: KakaoLoginInput, config: RequestConfig = {}): Promise<KakaoLoginResult> {
+  const enteredEmail = input.email?.trim();
   if (enteredEmail !== undefined && !isValidSignupEmail(enteredEmail)) throw new ApiClientError('INVALID_INPUT', EMAIL_MESSAGE);
-  const body = enteredEmail === undefined ? { accessToken } : { accessToken, email: enteredEmail };
+  const body = 'accessToken' in input
+    ? (enteredEmail === undefined ? { accessToken: input.accessToken } : { accessToken: input.accessToken, email: enteredEmail })
+    : (enteredEmail === undefined
+      ? { authorizationCode: input.authorizationCode, redirectUri: input.redirectUri }
+      : { authorizationCode: input.authorizationCode, redirectUri: input.redirectUri, email: enteredEmail });
   const value = await apiRequest('/api/auth/social/kakao', { ...config, method: 'POST', body });
-  if (value && typeof value === 'object' && (value as Record<string, unknown>).status === 'EMAIL_REQUIRED') return { status: 'EMAIL_REQUIRED' };
+  if (value && typeof value === 'object' && (value as Record<string, unknown>).status === 'EMAIL_REQUIRED') {
+    const providerAccessToken = typeof (value as Record<string, unknown>).providerAccessToken === 'string'
+      ? ((value as Record<string, unknown>).providerAccessToken as string).trim() || undefined
+      : undefined;
+    return { status: 'EMAIL_REQUIRED', providerAccessToken };
+  }
   if (!value || typeof value !== 'object' || (value as Record<string, unknown>).status !== 'SIGNED_IN') throw invalidResponse();
   return { status: 'SIGNED_IN', login: parseLoginResult(value) };
 }

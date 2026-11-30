@@ -52,7 +52,7 @@ public class AuthController {
         return socialLoginService.loginWithGoogle(request);
     }
 
-    /** Signs in, or signs up, with a Kakao access token from the JS SDK. EMAIL_REQUIRED when Kakao gave no verified email. */
+    /** Signs in with a Kakao access token, or an auth code from Kakao.Auth.authorize. EMAIL_REQUIRED when Kakao gave no verified email. */
     @PostMapping("/social/kakao")
     public SocialLoginResponse kakaoLogin(@Valid @RequestBody KakaoLoginRequest request) {
         return socialLoginService.loginWithKakao(request);

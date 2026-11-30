@@ -100,19 +100,20 @@ describe('auth API', () => {
   it('signs in with a Kakao access token', async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ status: 'SIGNED_IN', accessToken: TOKEN, tokenType: 'Bearer', expiresIn: 3600, user: { ...USER, hasPassword: false } }));
     vi.stubGlobal('fetch', fetchMock);
-    await expect(kakaoLogin('kakao-access-token', undefined, BASE)).resolves.toMatchObject({ status: 'SIGNED_IN' });
+    await expect(kakaoLogin({ accessToken: 'kakao-access-token' }, BASE)).resolves.toMatchObject({ status: 'SIGNED_IN' });
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('http://localhost:8080/api/auth/social/kakao');
     expect(JSON.parse(String(init.body))).toEqual({ accessToken: 'kakao-access-token' });
   });
 
-  it('reports EMAIL_REQUIRED for Kakao and resends with a trimmed email', async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse({ status: 'EMAIL_REQUIRED' }))
+  it('exchanges a Kakao authorization code and keeps a resume token on EMAIL_REQUIRED', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse({ status: 'EMAIL_REQUIRED', providerAccessToken: 'kakao-access-token' }))
       .mockResolvedValueOnce(jsonResponse({ status: 'SIGNED_IN', accessToken: TOKEN, tokenType: 'Bearer', expiresIn: 3600, user: { ...USER, hasPassword: false } }));
     vi.stubGlobal('fetch', fetchMock);
-    await expect(kakaoLogin('kakao-access-token', undefined, BASE)).resolves.toEqual({ status: 'EMAIL_REQUIRED' });
-    await expect(kakaoLogin('kakao-access-token', '  hunter@lostquest.test ', BASE)).resolves.toMatchObject({ status: 'SIGNED_IN' });
-    expect(JSON.parse(String((fetchMock.mock.calls[1] as [string, RequestInit])[1].body))).toEqual({ accessToken: 'kakao-access-token', email: 'hunter@lostquest.test' });
+    await expect(kakaoLogin({ authorizationCode: 'auth-code', redirectUri: 'http://localhost:5173/login' }, BASE))
+      .resolves.toEqual({ status: 'EMAIL_REQUIRED', providerAccessToken: 'kakao-access-token' });
+    await expect(kakaoLogin({ accessToken: 'kakao-access-token', email: '  hunter@lostquest.test ' }, BASE)).resolves.toMatchObject({ status: 'SIGNED_IN' });
+    expect(JSON.parse(String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body))).toEqual({ authorizationCode: 'auth-code', redirectUri: 'http://localhost:5173/login' });
   });
 
   it('formats validation field errors for the form', () => {

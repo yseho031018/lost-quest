@@ -15,6 +15,7 @@ import com.lostquest.repository.UserRepository;
 import com.lostquest.security.GoogleIdTokenVerifier;
 import com.lostquest.security.JwtTokenProvider;
 import com.lostquest.security.KakaoAccessTokenVerifier;
+import com.lostquest.security.KakaoAuthCodeExchanger;
 import com.lostquest.security.SocialIdentity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,14 +32,17 @@ public class SocialLoginService {
 
     private final GoogleIdTokenVerifier googleIdTokenVerifier;
     private final KakaoAccessTokenVerifier kakaoAccessTokenVerifier;
+    private final KakaoAuthCodeExchanger kakaoAuthCodeExchanger;
     private final SocialAccountRepository socialAccountRepository;
     private final UserRepository userRepository;
     private final JwtTokenProvider jwtTokenProvider;
 
     public SocialLoginService(GoogleIdTokenVerifier googleIdTokenVerifier, KakaoAccessTokenVerifier kakaoAccessTokenVerifier,
-            SocialAccountRepository socialAccountRepository, UserRepository userRepository, JwtTokenProvider jwtTokenProvider) {
+            KakaoAuthCodeExchanger kakaoAuthCodeExchanger, SocialAccountRepository socialAccountRepository,
+            UserRepository userRepository, JwtTokenProvider jwtTokenProvider) {
         this.googleIdTokenVerifier = googleIdTokenVerifier;
         this.kakaoAccessTokenVerifier = kakaoAccessTokenVerifier;
+        this.kakaoAuthCodeExchanger = kakaoAuthCodeExchanger;
         this.socialAccountRepository = socialAccountRepository;
         this.userRepository = userRepository;
         this.jwtTokenProvider = jwtTokenProvider;
@@ -51,7 +55,15 @@ public class SocialLoginService {
 
     @Transactional
     public SocialLoginResponse loginWithKakao(KakaoLoginRequest request) {
-        return signIn(kakaoAccessTokenVerifier.verify(request.accessToken()), request.email());
+        String accessToken = request.accessToken() != null
+                ? request.accessToken()
+                : kakaoAuthCodeExchanger.exchange(request.authorizationCode(), request.redirectUri());
+        SocialLoginResponse response = signIn(kakaoAccessTokenVerifier.verify(accessToken), request.email());
+        // Auth codes are one-shot; hand the Kakao access token back so the client can finish EMAIL_REQUIRED.
+        if (response.status() == SocialLoginResponse.Status.EMAIL_REQUIRED && request.accessToken() == null) {
+            return SocialLoginResponse.emailRequired(accessToken);
+        }
+        return response;
     }
 
     /**

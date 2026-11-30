@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { getKakaoJsKey, requestKakaoAccessToken } from '../services/kakaoIdentity';
+import { getKakaoJsKey, kakaoRedirectUri, startKakaoAuthorize } from '../services/kakaoIdentity';
 
 interface KakaoSignInButtonProps {
   disabled?: boolean;
-  onAccessToken: (accessToken: string) => void;
+  /** Passed through Kakao as state and restored on return (e.g. returnTo path). */
+  state?: string;
 }
 
 function KakaoMark() {
@@ -14,8 +15,8 @@ function KakaoMark() {
   );
 }
 
-/** Kakao login entry button. Hidden when VITE_KAKAO_JS_KEY is unset. */
-export default function KakaoSignInButton({ disabled = false, onAccessToken }: KakaoSignInButtonProps) {
+/** Kakao login entry button. Hidden when VITE_KAKAO_JS_KEY is unset. Redirects to Kakao, then back to /login?code=. */
+export default function KakaoSignInButton({ disabled = false, state = '' }: KakaoSignInButtonProps) {
   const jsKey = getKakaoJsKey();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState('');
@@ -27,10 +28,12 @@ export default function KakaoSignInButton({ disabled = false, onAccessToken }: K
     setBusy(true);
     setFailed('');
     try {
-      onAccessToken(await requestKakaoAccessToken());
-    } catch {
-      setFailed('카카오 로그인을 완료하지 못했어요. 팝업 차단을 해제한 뒤 다시 시도해 주세요.');
-    } finally {
+      await startKakaoAuthorize(kakaoRedirectUri(), state);
+    } catch (caught) {
+      const detail = caught instanceof Error ? caught.message.trim() : '';
+      setFailed(detail
+        ? `카카오 로그인을 완료하지 못했어요. (${detail})`
+        : '카카오 로그인을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.');
       setBusy(false);
     }
   }

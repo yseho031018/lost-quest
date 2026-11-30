@@ -10,6 +10,7 @@ import com.lostquest.repository.SocialAccountRepository;
 import com.lostquest.repository.UserRepository;
 import com.lostquest.security.GoogleIdTokenVerifier;
 import com.lostquest.security.KakaoAccessTokenVerifier;
+import com.lostquest.security.KakaoAuthCodeExchanger;
 import com.lostquest.security.SocialIdentity;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,6 +59,7 @@ class SocialLoginControllerTest {
     @Autowired private SocialAccountRepository socialAccountRepository;
     @MockitoBean private GoogleIdTokenVerifier googleIdTokenVerifier;
     @MockitoBean private KakaoAccessTokenVerifier kakaoAccessTokenVerifier;
+    @MockitoBean private KakaoAuthCodeExchanger kakaoAuthCodeExchanger;
 
     @Test
     void firstGoogleSignInCreatesPasswordlessUserAndSignsIn() throws Exception {
@@ -290,10 +292,22 @@ class SocialLoginControllerTest {
     }
 
     @Test
-    void blankKakaoAccessTokenIs400() throws Exception {
-        mockMvc.perform(post("/api/auth/social/kakao").contentType(MediaType.APPLICATION_JSON).content("{\"accessToken\":\" \"}"))
+    void blankKakaoCredentialsAre400() throws Exception {
+        mockMvc.perform(post("/api/auth/social/kakao").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors[*].field", hasItem("accessToken")));
+                .andExpect(jsonPath("$.errors[*].field", hasItem("credentialPresent")));
+    }
+
+    @Test
+    void kakaoAuthorizationCodeIsExchangedThenSignsIn() throws Exception {
+        when(kakaoAuthCodeExchanger.exchange("auth-code", "http://localhost:5174/login")).thenReturn(KAKAO_TOKEN);
+        kakaoReturns("kakao-code-1", "Code@Kakao.com", "코드");
+
+        mockMvc.perform(post("/api/auth/social/kakao").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"authorizationCode\":\"auth-code\",\"redirectUri\":\"http://localhost:5174/login\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SIGNED_IN"))
+                .andExpect(jsonPath("$.user.email").value("code@kakao.com"));
     }
 
     private void googleReturns(String subject, String email, String name) {

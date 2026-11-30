@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { changePassword as changePasswordRequest, googleLogin as googleLoginRequest, kakaoLogin as kakaoLoginRequest, login as loginRequest, restoreAuthSession, signup as signupRequest, updateNickname as updateNicknameRequest, type AuthUser, type LoginResult, type SignupInput } from '../services/authApi';
+import { changePassword as changePasswordRequest, googleLogin as googleLoginRequest, kakaoLogin as kakaoLoginRequest, login as loginRequest, restoreAuthSession, signup as signupRequest, updateNickname as updateNicknameRequest, type AuthUser, type KakaoLoginInput, type KakaoLoginResult, type LoginResult, type SignupInput } from '../services/authApi';
 import { clearAuthSession, saveAuthSession } from '../services/authSession';
 import { createReturn, describeActivityError, loadActivity, markActivityRead, returnAction } from '../services/activityApi';
 import { listAllServerItems } from '../services/itemApi';
@@ -13,8 +13,8 @@ interface AppContextValue extends AppData {
   login: (email: string, password: string) => Promise<void>;
   /** Resolves EMAIL_REQUIRED when a new Google account needs an email; resend with the same credential and an email. */
   loginWithGoogle: (credential: string, email?: string) => Promise<'SIGNED_IN' | 'EMAIL_REQUIRED'>;
-  /** Resolves EMAIL_REQUIRED when a new Kakao account needs an email; resend with the same access token and an email. */
-  loginWithKakao: (accessToken: string, email?: string) => Promise<'SIGNED_IN' | 'EMAIL_REQUIRED'>;
+  /** Resolves EMAIL_REQUIRED when a new Kakao account needs an email; resend with accessToken + email. */
+  loginWithKakao: (input: KakaoLoginInput) => Promise<KakaoLoginResult>;
   signup: (input: SignupInput) => Promise<void>;
   logout: () => void;
   updateNickname: (nickname: string) => Promise<void>;
@@ -145,11 +145,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (result.status === 'SIGNED_IN') startSession(version, result.login);
     return result.status;
   };
-  const loginWithKakao = async (accessToken: string, email?: string) => {
+  const loginWithKakao = async (input: KakaoLoginInput) => {
     const version = ++authVersion.current;
-    const result = await kakaoLoginRequest(accessToken, email);
+    const result = await kakaoLoginRequest(input);
     if (result.status === 'SIGNED_IN') startSession(version, result.login);
-    return result.status;
+    return result;
   };
   const signup = async (input: SignupInput) => { await signupRequest(input); await login(input.email, input.password); };
   const logout = () => { authVersion.current += 1; clearAuthSession(); applySession(null, null); };

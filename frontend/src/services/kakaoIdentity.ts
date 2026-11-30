@@ -1,19 +1,11 @@
 /**
- * Kakao JavaScript SDK for the login button. VITE_KAKAO_JS_KEY is the public JavaScript key from
- * Kakao Developers (not the REST admin key). The access token is sent to the API once and never stored.
+ * Kakao JavaScript SDK v2. VITE_KAKAO_JS_KEY is the public JavaScript key. Login uses Auth.authorize
+ * (redirect + auth code); the server exchanges the code with the REST API key.
  */
 const KAKAO_SCRIPT_SRC = 'https://t1.kakaocdn.net/kakao_js_sdk/2.7.4/kakao.min.js';
 
-export interface KakaoAuthSuccess {
-  access_token?: string;
-}
-
 export interface KakaoAuth {
-  login(options: {
-    scope?: string;
-    success: (auth: KakaoAuthSuccess) => void;
-    fail: (error: { error?: string; error_description?: string }) => void;
-  }): void;
+  authorize(options: { redirectUri: string; scope?: string; state?: string }): void;
 }
 
 export interface KakaoSdk {
@@ -31,6 +23,11 @@ declare global {
 /** Empty when Kakao login is not set up for this build; the button is then hidden. */
 export function getKakaoJsKey(): string {
   return (import.meta.env.VITE_KAKAO_JS_KEY ?? '').trim();
+}
+
+/** Exact redirect URI registered in Kakao Developers (must match authorize + token exchange). */
+export function kakaoRedirectUri(origin: string = window.location.origin): string {
+  return `${origin.replace(/\/$/, '')}/login`;
 }
 
 let loading: Promise<KakaoSdk> | null = null;
@@ -75,19 +72,19 @@ export function loadKakaoIdentity(doc: Document = document, timeoutMs = 10_000):
   return loading;
 }
 
-/** Opens Kakao's login popup and resolves with the user access token. */
-export async function requestKakaoAccessToken(): Promise<string> {
+/**
+ * Starts Kakao Login (full-page redirect). Kakao returns to redirectUri with ?code=…
+ * {@code state} is echoed back (used for returnTo).
+ */
+export async function startKakaoAuthorize(redirectUri: string, state = ''): Promise<void> {
   const api = await loadKakaoIdentity();
-  return new Promise((resolve, reject) => {
-    api.Auth.login({
-      scope: 'account_email,profile_nickname',
-      success: auth => {
-        const token = auth.access_token?.trim();
-        if (token) resolve(token);
-        else reject(new Error('Kakao did not return an access token.'));
-      },
-      fail: error => reject(new Error(error.error_description || error.error || 'Kakao login failed.')),
-    });
+  if (typeof api.Auth?.authorize !== 'function') {
+    throw new Error('Kakao Auth.authorize is unavailable. Check the JavaScript SDK version.');
+  }
+  api.Auth.authorize({
+    redirectUri,
+    scope: 'account_email,profile_nickname',
+    state: state || undefined,
   });
 }
 
