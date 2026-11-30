@@ -9,8 +9,8 @@ import { itemKindOf, TITLE_KINDS } from './itemKind';
  * found items with photos to the same family by title, then DINOv2 compares the photos one by one.
  * Everything runs in the browser; the photo never leaves the device.
  */
-export const MAX_CANDIDATES = 12;
-export const RESULT_COUNT = 5;
+export const MAX_CANDIDATES = 20;
+export const RESULT_COUNT = 8;
 /** Share of the score from the colour field when the user picked a colour; the rest is photo appearance. */
 export const COLOR_WEIGHT = 0.15;
 
@@ -65,7 +65,7 @@ export function recognisedKind(category: CategoryPrediction): string | null {
 }
 
 /**
- * Ranking needs the raw appearance: the AI 비교 panel's visualPart maps cosine 0.75+ to 100%, which would make a
+ * Ranking needs the raw appearance: the AI 비교 panel's visualPart maps cosine 0.60+ to 100%, which would make a
  * similar umbrella tie with the very same photo. Here the cosine is shown as is (same photo ≈ 100%, a similar
  * same-kind photo ≈ 60–76%, a different kind ≈ 0–32%, per the 2026-10-20 calibration).
  */

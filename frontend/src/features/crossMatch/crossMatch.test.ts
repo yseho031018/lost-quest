@@ -32,8 +32,8 @@ describe('English descriptions for text ↔ photo', () => {
 
 describe('AI combined reference score', () => {
   it('maps raw model values with the measured reference points', () => {
-    expect(textPart(0.80)).toBe(0); expect(textPart(0.92)).toBe(1); expect(textPart(0.86)).toBeCloseTo(0.5);
-    expect(visualPart(0.75)).toBe(1); expect(visualPart(-0.1)).toBe(0); expect(visualPart(0.375)).toBeCloseTo(0.5);
+    expect(textPart(0.75)).toBe(0); expect(textPart(0.90)).toBe(1); expect(textPart(0.825)).toBeCloseTo(0.5);
+    expect(visualPart(0.60)).toBe(1); expect(visualPart(-0.1)).toBe(0); expect(visualPart(0.30)).toBeCloseTo(0.5);
     expect([colorPart('검정', '블랙'), colorPart('검정', '갈색'), colorPart('검정', undefined)]).toEqual([1, 0, undefined]);
   });
 

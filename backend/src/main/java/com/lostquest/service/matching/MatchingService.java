@@ -28,8 +28,8 @@ public class MatchingService {
 
     private static final Logger log = LoggerFactory.getLogger(MatchingService.class);
 
-    /** Candidates scoring below this are not recommended (e.g. same category but found weeks later scores 35). */
-    public static final int MIN_SCORE = 40;
+    /** Candidates scoring below this are not recommended (e.g. weak cross-category pairs stay out). */
+    public static final int MIN_SCORE = 30;
     public static final int DEFAULT_LIMIT = 10;
     public static final int MAX_LIMIT = 20;
     /** LOST QUEST found items searched: found from the lost date up to this many days later. */

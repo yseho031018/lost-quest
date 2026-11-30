@@ -4,12 +4,13 @@ import { englishColor } from './describePrompts';
  * AI combined reference score for one lost post ↔ one found post. It never changes the 100-point 매칭도, the
  * recommendation order or notifications.
  *
- * Calibration (2026-10-20, real models in the browser, 5 lost posts × 18 demo found posts = 90 pairs):
- * - Text meaning (multilingual-e5 cosine): same kind 0.828–0.926, different kind 0.788–0.868. Mapped 0.80 → 0, 0.92 → 1.
+ * Calibration (2026-10-20, real models in the browser, 5 lost posts × 18 demo found posts = 90 pairs),
+ * then relaxed (2026-12-01) so similar same-kind pairs score higher for demos:
+ * - Text meaning (multilingual-e5 cosine): same kind 0.828–0.926, different kind 0.788–0.868. Mapped 0.75 → 0, 0.90 → 1.
  * - Text ↔ photo (CLIP, P(photo shows the described kind)): same kind 0.92–1.00 (folded umbrella 0.22),
  *   different kind mostly < 0.30 (max 0.81, a brown bag read as a wallet). Used as is.
  * - Photo appearance (DINOv2 cosine): similar same-kind photos 0.60–0.76, open vs folded umbrella 0.07,
- *   different kinds 0.00–0.32. Mapped 0 → 0, 0.75 → 1.
+ *   different kinds 0.00–0.32. Mapped 0 → 0, 0.60 → 1 (was 0.75).
  * - CLIP color words were unreliable (a navy backpack scored 0.15 for "navy"), so color comes from the posts' color
  *   fields instead: same color 1, different 0.
  * Weights: appearance 40, text ↔ photo 25, text 20, color 15. Missing parts are left out and the rest re-weighted.
@@ -19,8 +20,8 @@ export type Part = keyof typeof WEIGHTS;
 export interface Parts { visual?: number; kind?: number; text?: number; color?: number }
 
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
-export const textPart = (cosine: number) => clamp01((cosine - 0.80) / 0.12);
-export const visualPart = (cosine: number) => clamp01(cosine / 0.75);
+export const textPart = (cosine: number) => clamp01((cosine - 0.75) / 0.15);
+export const visualPart = (cosine: number) => clamp01(cosine / 0.60);
 
 /** 1 same color, 0 different, undefined when either post's color cannot be read. */
 export function colorPart(a: string | undefined, b: string | undefined): number | undefined {

@@ -23,6 +23,6 @@ export const POLICE_MATCH = {
 };
 export const RESPONSE = {
   lostItem: { id: 12, title: '검은색 가죽 지갑', category: '지갑', color: '검정', region: '서울', lostDate: '2026-09-10' },
-  maxScore: 100, minScore: 40, limit: 10, matches: [LQ_MATCH, POLICE_MATCH],
+  maxScore: 100, minScore: 30, limit: 10, matches: [LQ_MATCH, POLICE_MATCH],
   sources: [{ source: 'LOST_QUEST', status: 'OK', candidateCount: 3, message: null }, { source: 'POLICE', status: 'OK', candidateCount: 40, message: null }],
 };
