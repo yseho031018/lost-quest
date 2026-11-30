@@ -5,7 +5,7 @@
 const KAKAO_SCRIPT_SRC = 'https://t1.kakaocdn.net/kakao_js_sdk/2.7.4/kakao.min.js';
 
 export interface KakaoAuth {
-  authorize(options: { redirectUri: string; scope?: string; state?: string }): void;
+  authorize(options: { redirectUri: string; state?: string }): void;
 }
 
 export interface KakaoSdk {
@@ -108,11 +108,10 @@ export async function startKakaoAuthorize(redirectUri: string, state = ''): Prom
   if (typeof api.Auth?.authorize !== 'function') {
     throw new Error('Kakao Auth.authorize is unavailable. Check the JavaScript SDK version.');
   }
+  // Do not pass scope: KOE205 if the app has not enabled those consent items.
+  // Omitting scope uses whatever is configured under 카카오 로그인 → 동의항목.
   const encoded = encodeKakaoState(state);
-  const options: { redirectUri: string; scope: string; state?: string } = {
-    redirectUri,
-    scope: 'account_email,profile_nickname',
-  };
+  const options: { redirectUri: string; state?: string } = { redirectUri };
   if (encoded) options.state = encoded;
   api.Auth.authorize(options);
 }

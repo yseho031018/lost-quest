@@ -40,11 +40,10 @@ it('starts Kakao authorize with the login redirect URI', async () => {
     container.querySelector<HTMLButtonElement>('.auth-entry-kakao')?.click();
   });
 
-  expect(authorize).toHaveBeenCalledWith(expect.objectContaining({
+  expect(authorize).toHaveBeenCalledWith({
     redirectUri: `${window.location.origin}/login`,
-    scope: 'account_email,profile_nickname',
     state: encodeKakaoState('/search'),
-  }));
+  });
   expect(authorize.mock.calls[0][0].state).not.toContain('/');
 });
 
