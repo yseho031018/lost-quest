@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertTriangle, ArrowRight, Bell, CheckCheck, ListChecks, RefreshCw } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Bell, CheckCheck, ListChecks, RefreshCw, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useMatchNotifications } from '../context/MatchNotificationContext';
 import {
-  describeNotificationError, listNotifications, markAllNotificationsRead, markNotificationRead, notificationMessage, notificationMeta,
+  describeNotificationError, dismissNotification, listNotifications, markAllNotificationsRead, markNotificationRead, notificationMessage, notificationMeta,
   type MatchNotification, type RefreshResult,
 } from '../services/notificationApi';
 
@@ -33,6 +33,7 @@ export default function MatchNotificationList() {
   // `forUser` records whose list this is, so another account's list is never shown.
   const [state, setState] = useState<{ forUser: number | null; loading: boolean; error?: string; notifications: MatchNotification[] }>({ forUser: userId, loading: true, notifications: [] });
   const [actionError, setActionError] = useState<string | null>(null);
+  const [dismissingId, setDismissingId] = useState<number | null>(null);
   // Bumped by every new load, account switch and unmount: a response is applied only by the latest request.
   const generation = useRef(0);
 
@@ -56,6 +57,7 @@ export default function MatchNotificationList() {
   const activeUser = useRef<number | null | undefined>(undefined);
   useLayoutEffect(() => {
     activeUser.current = userId;
+    setDismissingId(null);
     return () => { activeUser.current = undefined; };
   }, [userId]);
   const isActive = (forUser: number | null) => activeUser.current === forUser;
@@ -97,6 +99,22 @@ export default function MatchNotificationList() {
     }
   };
 
+  const dismiss = async (notification: MatchNotification) => {
+    const forUser = userId;
+    setActionError(null);
+    setDismissingId(notification.id);
+    try {
+      const count = await dismissNotification(notification.id);
+      if (!isActive(forUser)) return;
+      setUnreadCount(count);
+      setState((previous) => ({ ...previous, notifications: previous.notifications.filter((n) => n.id !== notification.id) }));
+    } catch (error) {
+      if (isActive(forUser)) setActionError(describeNotificationError(error));
+    } finally {
+      if (isActive(forUser)) setDismissingId((current) => (current === notification.id ? null : current));
+    }
+  };
+
   const shown = state.forUser === userId ? state : { loading: true, error: undefined, notifications: [] as MatchNotification[] };
   const unread = unreadCount ?? shown.notifications.filter((n) => !n.read).length;
 
@@ -117,7 +135,7 @@ export default function MatchNotificationList() {
             return <li key={n.id} className={`card profile-notification ${n.read ? '' : 'unread'}`}>
               <span className="profile-activity-icon"><ListChecks size={21} aria-hidden="true" /></span>
               <div>
-                <h3>{!n.read && <span className="badge badge-blue match-notification-new">새 알림</span>}<span>{notificationMessage(n)}</span></h3>
+                <h3>{!n.read && <span className="badge badge-blue match-notification-new">새 알림</span>}<span className="notification-sentence"><span>{notificationMessage(n)}</span></span></h3>
                 <p><strong className="match-notification-meta">{notificationMeta(n)}</strong> · 주운 물건 ‘{n.foundTitle}’{n.foundDate && ` · ${n.foundDate} 습득`}</p>
                 <time dateTime={n.createdAt}>{new Date(n.createdAt).toLocaleString('ko-KR', timeFormat)}{n.read ? ' · 읽음' : ''}</time>
                 <div className="match-notification-links">
@@ -125,6 +143,7 @@ export default function MatchNotificationList() {
                   <Link to={n.matchesPath} onClick={(event) => void open(event, n, n.matchesPath)} aria-label={`‘${n.lostItemTitle}’ 매칭 추천 보기`}>매칭 추천 보기 <ArrowRight size={14} aria-hidden="true" /></Link>
                 </div>
               </div>
+              <button type="button" className="notification-dismiss" aria-label={`‘${n.foundTitle}’ 알림 지우기`} disabled={dismissingId === n.id} onClick={() => void dismiss(n)}><X size={16} aria-hidden="true" /></button>
             </li>;
           })}</ul>}
   </section>;

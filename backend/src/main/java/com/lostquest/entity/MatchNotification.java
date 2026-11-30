@@ -81,6 +81,10 @@ public class MatchNotification extends BaseEntity {
     @Column(name = "read_at")
     private Instant readAt;
 
+    /** Set when the owner removes the row from their list. The row stays so the same candidate is not notified again. */
+    @Column(name = "dismissed_at")
+    private Instant dismissedAt;
+
     protected MatchNotification() {
     }
 
@@ -103,6 +107,13 @@ public class MatchNotification extends BaseEntity {
     public void markRead(Instant now) {
         if (readAt == null) {
             readAt = now;
+        }
+    }
+
+    /** Idempotent: removing a notification hides it without allowing the same candidate to be notified again. */
+    public void dismiss(Instant now) {
+        if (dismissedAt == null) {
+            dismissedAt = now;
         }
     }
 
@@ -152,5 +163,9 @@ public class MatchNotification extends BaseEntity {
 
     public Instant getReadAt() {
         return readAt;
+    }
+
+    public Instant getDismissedAt() {
+        return dismissedAt;
     }
 }

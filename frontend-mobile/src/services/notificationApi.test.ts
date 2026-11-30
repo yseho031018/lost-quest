@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClientError } from './apiClient';
 import {
-  describeNotificationError, getUnreadCount, listNotifications, markAllNotificationsRead, markNotificationRead, notificationMessage,
+  describeNotificationError, dismissNotification, getUnreadCount, listNotifications, markAllNotificationsRead, markNotificationRead, notificationMessage,
   notificationMeta, parseNotification, refreshMatchNotifications,
 } from './notificationApi';
 import { LIST, LQ_NOTIFICATION, POLICE_NOTIFICATION, READ_NOTIFICATION, REFRESH_POLICE_DOWN } from './notificationApi.fixtures';
@@ -66,8 +66,10 @@ describe('/api/notifications requests', () => {
     expect((await markNotificationRead(5, config)).read).toBe(true);
     expect(await markAllNotificationsRead(config)).toBe(0);
     expect(await getUnreadCount(config)).toBe(3);
+    expect(await dismissNotification(5, config)).toBe(3);
     expect(fetchMock.mock.calls.map(([url, init]) => `${(init as RequestInit).method} ${url}`)).toEqual([
       `POST ${BASE}/api/notifications/5/read`, `POST ${BASE}/api/notifications/read-all`, `GET ${BASE}/api/notifications/unread-count`,
+      `POST ${BASE}/api/notifications/5/dismiss`,
     ]);
   });
 
@@ -76,6 +78,7 @@ describe('/api/notifications requests', () => {
     vi.stubGlobal('fetch', fetchMock);
     for (const id of [0, -1, 1.5, Number.NaN]) {
       await expect(markNotificationRead(id, config)).rejects.toBeInstanceOf(ApiClientError);
+      await expect(dismissNotification(id, config)).rejects.toBeInstanceOf(ApiClientError);
     }
     expect(fetchMock).not.toHaveBeenCalled();
   });

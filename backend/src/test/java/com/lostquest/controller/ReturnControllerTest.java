@@ -177,6 +177,21 @@ class ReturnControllerTest {
         mvc.perform(get("/api/me/activity").header("Authorization","Bearer " + finderToken))
             .andExpect(status().isOk()).andExpect(jsonPath("$.notifications[0].read").value(true));
     }
+    @Test void dismissRemovesOnlyTheCallersActivityNotification() throws Exception {
+        create();
+        JsonNode mine = read(mvc.perform(get("/api/me/activity").header("Authorization", "Bearer " + requesterToken)).andExpect(status().isOk()));
+        long id = mine.get("notifications").get(0).get("id").asLong();
+        int before = mine.get("notifications").size();
+        postJson(finderToken, "/api/me/activity/" + id + "/dismiss", Map.of()).andExpect(status().isNotFound());
+        postJson(requesterToken, "/api/me/activity/" + id + "/dismiss", Map.of()).andExpect(status().isNoContent());
+        mvc.perform(get("/api/me/activity").header("Authorization", "Bearer " + requesterToken)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.notifications.length()").value(before - 1))
+            .andExpect(jsonPath("$.notifications[?(@.id == " + id + ")]").isEmpty());
+        postJson(requesterToken, "/api/me/activity/" + id + "/dismiss", Map.of()).andExpect(status().isNotFound());
+        postJson(null, "/api/me/activity/" + id + "/dismiss", Map.of()).andExpect(status().isUnauthorized());
+        postJson(requesterToken, "/api/me/activity/0/dismiss", Map.of()).andExpect(status().isBadRequest());
+        assertThat(experience.total(requester.getId())).isZero();
+    }
     @Test void requiresLogin() throws Exception {
         postJson(null,"/api/returns",Map.of("foundItemId",item.getId())).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/me/activity")).andExpect(status().isUnauthorized());

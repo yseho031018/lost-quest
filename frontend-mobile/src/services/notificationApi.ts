@@ -109,6 +109,13 @@ export async function markNotificationRead(id: number, config: RequestConfig = {
   return parseNotification(await apiRequest(`/api/notifications/${id}/read`, { ...request, method: 'POST', accessToken: tokenOf(config) }));
 }
 
+/** Hides one notification. The server keeps the row so the same candidate is not notified again. */
+export async function dismissNotification(id: number, config: RequestConfig = {}): Promise<number> {
+  if (!isId(id)) throw new ApiClientError('INVALID_CONFIG', '알림 번호를 확인해 주세요.');
+  const { accessToken: _ignored, ...request } = config;
+  return unreadOf(await apiRequest(`/api/notifications/${id}/dismiss`, { ...request, method: 'POST', accessToken: tokenOf(config) }));
+}
+
 export async function markAllNotificationsRead(config: RequestConfig = {}): Promise<number> {
   const { accessToken: _ignored, ...request } = config;
   return unreadOf(await apiRequest('/api/notifications/read-all', { ...request, method: 'POST', accessToken: tokenOf(config) }));

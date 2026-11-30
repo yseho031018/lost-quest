@@ -66,13 +66,14 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/lost-items/{id}", "/api/found-items/{id}",
                                 "/api/auth/me/nickname", "/api/auth/me/password").authenticated()
                         .requestMatchers(HttpMethod.DELETE, "/api/lost-items/{id}", "/api/found-items/{id}").authenticated()
-                        .requestMatchers(HttpMethod.POST, "/api/notifications/{id}/read", "/api/notifications/read-all",
-                                "/api/notifications/refresh").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/notifications/{id}/read", "/api/notifications/{id}/dismiss",
+                                "/api/notifications/read-all", "/api/notifications/refresh").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/me/activity", "/api/returns", "/api/returns/{id}").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/returns", "/api/returns/{id}/verify-owner",
                                 "/api/returns/{id}/approve", "/api/returns/{id}/verify-qr", "/api/returns/{id}/renew-qr",
                                 "/api/returns/{id}/complete", "/api/returns/{id}/reject",
-                                "/api/me/activity/read-all", "/api/found-items/{id}/ownership").authenticated()
+                                "/api/me/activity/read-all", "/api/me/activity/{id}/dismiss",
+                                "/api/found-items/{id}/ownership").authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(resourceServer -> resourceServer
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))

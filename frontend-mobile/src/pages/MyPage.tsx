@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Award, Bell, CheckCircle2, ChevronRight, HeartHandshake, Inbox, LockKeyhole, LogOut, Package, Settings, Sparkles, UserRound } from 'lucide-react';
+import { ArrowRight, Award, Bell, CheckCircle2, ChevronRight, HeartHandshake, Inbox, LockKeyhole, LogOut, Package, Settings, Sparkles, UserRound, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { describeActivityError } from '../services/activityApi';
 import MatchNotificationList from '../components/MatchNotificationList';
 import MyItemList from '../components/MyItemList';
 import { getProfileBadges } from '../data/profileBadges';
@@ -12,7 +13,7 @@ import '../components/ItemManagementMenu.css';
 const requestLabels: Record<ReturnRequest['status'], string> = { pending: '소유자 확인 대기', owner_verified: '요청 승인 대기', approved: 'QR 인증 대기', qr_verified: '반환 완료 확인 대기', completed: '반환 완료', rejected: '반려' };
 
 export default function MyPage() {
-  const { items, requests, profile, notifications, isLoggedIn, logout, markNotificationsRead, activityLoading } = useApp();
+  const { items, requests, profile, notifications, isLoggedIn, logout, markNotificationsRead, dismissActivityNotification, activityLoading } = useApp();
   const location = useLocation();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -20,6 +21,18 @@ export default function MyPage() {
   const tab = ['items', 'returns', 'notifications'].includes(requestedTab ?? '') ? requestedTab! : 'items';
   const setTab = (value: string) => setParams(value === 'items' ? {} : { tab: value });
   const [error, setError] = useState('');
+  const [dismissingId, setDismissingId] = useState<string | null>(null);
+  const dismissActivity = async (id: string) => {
+    setError('');
+    setDismissingId(id);
+    try {
+      await dismissActivityNotification(id);
+    } catch (reason) {
+      setError(describeActivityError(reason));
+    } finally {
+      setDismissingId(current => current === id ? null : current);
+    }
+  };
   const level = Math.floor(profile.xp / 100) + 1;
   const progress = profile.xp % 100;
   const activityUnread = notifications.filter((notification) => !notification.read).length;
@@ -50,7 +63,7 @@ export default function MyPage() {
       return <Link className="card profile-return" key={request.id} to={`/returns/${request.id}`}><div className={`profile-activity-icon ${request.status === 'completed' ? 'completed' : ''}`}>{request.status === 'completed' ? <CheckCircle2 size={23} /> : <HeartHandshake size={23} />}</div><div><h3>{item.title}</h3><p>{new Date(request.createdAt).toLocaleDateString('ko-KR')} 요청 {request.status === 'completed' && <strong>· 반환 완료</strong>}</p></div><span className={`badge ${request.status === 'completed' ? 'badge-green' : 'badge-blue'}`}>{requestLabels[request.status]}</span><ChevronRight size={17} /></Link>;
     })}</div> : <div className="card empty-state"><HeartHandshake size={37} /><h3>아직 반환 요청이 없어요</h3><p>찾고 있던 물품을 발견했다면 반환을 요청해 보세요.</p><Link className="button button-primary" to="/search">물품 찾아보기 <ArrowRight size={16} /></Link></div>}<p className="workflow-small-note">등록·반환 기록에 따라 경험치와 업적이 반영됩니다. 반환 보상은 물품을 돌려준 습득자에게 지급됩니다.</p></section>}
     {tab === 'notifications' && <MatchNotificationList />}
-    {tab === 'notifications' && <section className="demo-notification-section" aria-labelledby="demo-notification-title"><div className="workflow-section-heading"><h2 id="demo-notification-title">활동 소식 <span>{activityUnread}</span></h2><button className="button button-ghost" onClick={() => { void markNotificationsRead().catch(() => setError('알림을 저장하지 못했어요. 다시 시도해 주세요.')); }} disabled={activityUnread === 0}>모두 읽음으로 표시</button></div><p className="workflow-small-note">물품 등록과 반환 진행 소식이에요. 계정에 저장되어 다른 브라우저에서도 확인할 수 있어요.</p>{notifications.length ? <div className="profile-notifications">{notifications.map((notification) => <article key={notification.id} className={`card profile-notification ${notification.read ? '' : 'unread'}`}><span className="profile-activity-icon"><Bell size={21} /></span><div><h3>{notification.title}{!notification.read && <span className="notification-dot" aria-label="읽지 않음" />}</h3><p>{notification.message}</p><time>{new Date(notification.createdAt).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time></div></article>)}</div> : <div className="card empty-state"><Bell size={35} /><h3>아직 도착한 알림이 없어요</h3><p>반환 요청의 진행 상황을 이곳에서 알려 드려요.</p></div>}</section>}
+    {tab === 'notifications' && <section className="demo-notification-section" aria-labelledby="demo-notification-title"><div className="workflow-section-heading"><h2 id="demo-notification-title">활동 소식 <span>{activityUnread}</span></h2><button className="button button-ghost" onClick={() => { void markNotificationsRead().catch(() => setError('알림을 저장하지 못했어요. 다시 시도해 주세요.')); }} disabled={activityUnread === 0}>모두 읽음으로 표시</button></div><p className="workflow-small-note">물품 등록과 반환 진행 소식이에요. 계정에 저장되어 다른 브라우저에서도 확인할 수 있어요.</p>{notifications.length ? <div className="profile-notifications">{notifications.map((notification) => <article key={notification.id} className={`card profile-notification ${notification.read ? '' : 'unread'}`}><span className="profile-activity-icon"><Bell size={21} /></span><div><h3>{!notification.read && <span className="badge badge-blue match-notification-new">새 알림</span>}<span className="notification-sentence"><span>{notification.title}</span></span></h3><p>{notification.message}</p><time>{new Date(notification.createdAt).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })}{notification.read ? ' · 읽음' : ''}</time></div><button type="button" className="notification-dismiss" aria-label={`${notification.message} 알림 지우기`} disabled={dismissingId === notification.id} onClick={() => { void dismissActivity(notification.id); }}><X size={16} aria-hidden="true" /></button></article>)}</div> : <div className="card empty-state"><Bell size={35} /><h3>아직 도착한 알림이 없어요</h3><p>반환 요청의 진행 상황을 이곳에서 알려 드려요.</p></div>}</section>}
     <button type="button" className="profile-logout" onClick={() => { logout(); navigate('/login', { replace: true }); }}><LogOut size={17} aria-hidden="true" />로그아웃</button>
   </div>;
 }

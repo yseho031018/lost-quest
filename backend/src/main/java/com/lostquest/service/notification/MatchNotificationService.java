@@ -146,6 +146,16 @@ public class MatchNotificationService {
         return MatchNotificationResponse.from(notification);
     }
 
+    /** Hides one of the caller's notifications. The row remains so a later refresh does not notify the same candidate again. */
+    @Transactional
+    public UnreadCountResponse dismiss(String authenticatedSubject, Long notificationId) {
+        User caller = currentUserReader.require(authenticatedSubject);
+        MatchNotification notification = notificationRepository.findOwned(notificationId, caller.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("알림을 찾을 수 없습니다."));
+        notification.dismiss(now());
+        return new UnreadCountResponse(notificationRepository.countByUser_IdAndReadAtIsNull(caller.getId()));
+    }
+
     @Transactional
     public UnreadCountResponse markAllRead(String authenticatedSubject) {
         User caller = currentUserReader.require(authenticatedSubject);

@@ -30,6 +30,7 @@ const defaultHandler: Handler = (url) => {
   if (url === `${BASE}/api/notifications/unread-count`) return json({ unreadCount: 2 });
   if (url.startsWith(`${BASE}/api/notifications?`)) return json(LIST);
   if (url === `${BASE}/api/notifications/5/read`) return json({ ...LQ_NOTIFICATION, read: true, readAt: '2026-10-07T04:00:00Z' });
+  if (url === `${BASE}/api/notifications/5/dismiss`) return json({ unreadCount: 1 });
   if (url === `${BASE}/api/notifications/read-all`) return json({ unreadCount: 0 });
   if (url === `${BASE}/api/health`) return json({ status: 'OK', service: 'LOST QUEST API' });
   return json({ message: 'unexpected' }, 500);
@@ -126,6 +127,28 @@ describe('MatchNotificationList', () => {
     expect(calls('/api/notifications/read-all')).toHaveLength(1);
     expect(items().every((li) => !li.className.includes('unread'))).toBe(true);
     expect(container.querySelector('#match-notification-title')?.textContent).toContain('0');
+  });
+
+  it('removes a notification from the list when its close button is used', async () => {
+    await renderList();
+    const close = container.querySelector('button[aria-label="‘검은 지갑 주웠어요’ 알림 지우기"]') as HTMLButtonElement;
+    await act(async () => { close.click(); });
+    await settle();
+    expect(calls('/api/notifications/5/dismiss')).toHaveLength(1);
+    expect((calls('/api/notifications/5/dismiss')[0][1] as RequestInit).method).toBe('POST');
+    expect(items()).toHaveLength(2);
+    expect(text()).not.toContain('검은 지갑 주웠어요');
+    expect(container.querySelector('#match-notification-title')?.textContent).toContain('1');
+  });
+
+  it('keeps the notification and explains the error when dismiss fails', async () => {
+    await renderList();
+    handler = (url, init) => (url.endsWith('/5/dismiss') ? json({ status: 500, code: 'X', message: '서버 오류가 발생했습니다.' }, 500) : defaultHandler(url, init));
+    const close = container.querySelector('button[aria-label="‘검은 지갑 주웠어요’ 알림 지우기"]') as HTMLButtonElement;
+    await act(async () => { close.click(); });
+    await settle();
+    expect(items()).toHaveLength(3);
+    expect(container.querySelector('.match-notification-error')?.textContent).toContain('서버 오류가 발생했습니다.');
   });
 
   it('shows an empty state', async () => {

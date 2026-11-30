@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { changePassword as changePasswordRequest, googleLogin as googleLoginRequest, kakaoLogin as kakaoLoginRequest, login as loginRequest, restoreAuthSession, signup as signupRequest, updateNickname as updateNicknameRequest, type AuthUser, type KakaoLoginInput, type KakaoLoginResult, type LoginResult, type SignupInput } from '../services/authApi';
 import { clearAuthSession, saveAuthSession } from '../services/authSession';
-import { createReturn, describeActivityError, loadActivity, markActivityRead, returnAction } from '../services/activityApi';
+import { createReturn, describeActivityError, dismissActivity, loadActivity, markActivityRead, returnAction } from '../services/activityApi';
 import { listAllServerItems } from '../services/itemApi';
 import type { AppData, ReturnRequest } from '../types';
 
@@ -33,6 +33,7 @@ interface AppContextValue extends AppData {
   completeReturn: (id: string) => Promise<void>;
   rejectRequest: (id: string) => Promise<void>;
   markNotificationsRead: () => Promise<void>;
+  dismissActivityNotification: (id: string) => Promise<void>;
   storageError: string | null;
 }
 const emptyData = (): AppData => ({ items: [], requests: [], notifications: [], profile: { name: '방문자', xp: 0, registeredCount: 0, returnedCount: 0 } });
@@ -188,6 +189,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     completeReturn: id => act(id, 'complete'),
     rejectRequest: id => act(id, 'reject'),
     markNotificationsRead: async () => { requireSession(); await markActivityRead(); await refreshData(); },
+    dismissActivityNotification: async (id: string) => {
+      requireSession();
+      const version = authVersion.current;
+      const userId = userRef.current?.id;
+      await dismissActivity(id);
+      if (version !== authVersion.current || userRef.current?.id !== userId) return;
+      setData(previous => ({ ...previous, notifications: previous.notifications.filter(notification => notification.id !== id) }));
+    },
   }}>{children}</AppContext.Provider>;
 }
 export function useApp(): AppContextValue {

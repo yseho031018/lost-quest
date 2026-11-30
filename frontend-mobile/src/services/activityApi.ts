@@ -59,6 +59,16 @@ export async function returnAction(id: string, action: 'verify-owner' | 'approve
 export async function markActivityRead() {
   await apiRequest('/api/me/activity/read-all', { ...options(), method: 'POST' });
 }
+/** Removes one activity message. A missing row is already gone, so a second tap is success. */
+export async function dismissActivity(id: string) {
+  if (!/^[1-9]\d*$/.test(id)) throw new ApiClientError('INVALID_INPUT', '알림 번호를 확인해 주세요.');
+  try {
+    await apiRequest(`/api/me/activity/${id}/dismiss`, { ...options(), method: 'POST' });
+  } catch (error) {
+    if (error instanceof ApiClientError && error.status === 404) return;
+    throw error;
+  }
+}
 export async function setupOwnership(id: number, question: string, answer: string): Promise<Item> {
   return fromServerItem('found', await apiRequest(`/api/found-items/${id}/ownership`, { ...options(), method: 'POST', body: { question, answer } }));
 }
