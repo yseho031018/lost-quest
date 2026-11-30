@@ -72,3 +72,6 @@ app:
     google:
       # Google Cloud Console OAuth web client id (public, not a secret). Blank disables Google login.
       client-id: ${GOOGLE_CLIENT_ID:}
+    kakao:
+      # Kakao Developers REST API key (server-only). Used to exchange an auth code for an access token.
+      rest-api-key: ${KAKAO_REST_API_KEY:}

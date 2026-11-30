@@ -124,7 +124,7 @@ body{background:#e7edf2;overscroll-behavior-y:none}
 .app-shell .auth-brand-block{margin-bottom:28px;gap:14px}
 .app-shell .auth-brand-block .brand{font-size:1.5rem}
 .app-shell .auth-tagline{font-size:0.9375rem}
-.app-shell .auth-entry-btn,.app-shell .auth-entry-google-wrap{min-height:52px;border-radius:12px}
+.app-shell .auth-entry-btn,.app-shell .auth-entry-google-wrap,.app-shell .auth-entry-kakao-wrap{min-height:52px;border-radius:12px}
 .app-shell .auth-input{min-height:52px;border-radius:12px}
 .app-shell .auth-submit{width:100%;min-height:52px;border-radius:14px}
 .app-shell .auth-secondary-links{margin-top:24px;gap:12px;font-size:0.875rem}

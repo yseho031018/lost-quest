@@ -63,8 +63,9 @@
 }
 .auth-entry-google { border-color:#9eb0c0; background:#fff; color:#1b3a52; box-shadow:inset 0 0 0 1px #9eb0c033; }
 .auth-entry-kakao { background:#fee500; border-color:#fee500; color:#191919; }
-.auth-entry-kakao:disabled { opacity:1; background:#fee500; border-color:#fee500; color:#191919; }
-.auth-entry-kakao .auth-entry-soon { background:#fff8b8; color:#6b5b16; }
+.auth-entry-kakao:hover:not(:disabled) { filter:brightness(0.97); }
+.auth-entry-kakao-wrap { width:100%; }
+.auth-entry-kakao-mark { flex-shrink:0; }
 .auth-entry-general { background:#fff; border-color:#1b3a52; color:#1b3a52; }
 .auth-entry-general:hover:not(:disabled) { background:#f4f8fc; }
 .auth-entry-error { margin-top:14px; text-align:center; }

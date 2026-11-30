@@ -1,10 +1,22 @@
-import { lazy, Suspense } from 'react';
-import { Route, Routes, Link } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import { Route, Routes, Link, useLocation, useNavigate } from 'react-router-dom';
 import Layout from './components/Layout';
 import XpGainToast from './components/XpGainToast';
 import HomePage from './pages/HomePage';
 import SearchPage from './pages/SearchPage';
 import ItemDetailPage from './pages/ItemDetailPage';
+
+/** Kakao authorize redirects to the site origin with ?code=; forward that to AuthPage. */
+function KakaoCodeForward() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (location.pathname === '/login' || location.pathname === '/signup') return;
+    if (!new URLSearchParams(location.search).get('code')) return;
+    navigate(`/login${location.search}`, { replace: true });
+  }, [location.pathname, location.search, navigate]);
+  return null;
+}
 const AuthPage = lazy(() => import('./pages/AuthPage'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage'));
 const EditItemPage = lazy(() => import('./pages/EditItemPage'));
@@ -22,7 +34,7 @@ const ImageAnalysisPage = lazy(() => import('./pages/ImageAnalysisPage'));
 const PhotoSearchPage = lazy(() => import('./pages/PhotoSearchPage'));
 
 export default function App() {
-  return <Layout><XpGainToast /><Suspense fallback={<div className="page-container empty-state" role="status"><span className="loading-dot" />화면을 준비하고 있어요.</div>}>
+  return <Layout><XpGainToast /><KakaoCodeForward /><Suspense fallback={<div className="page-container empty-state" role="status"><span className="loading-dot" />화면을 준비하고 있어요.</div>}>
     <Routes>
       <Route path="/" element={<HomePage />} />
       <Route path="/search" element={<SearchPage />} />

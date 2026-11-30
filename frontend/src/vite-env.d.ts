@@ -8,6 +8,8 @@ interface ImportMetaEnv {
   readonly VITE_FEATURE_AI_PHOTO_SIMILARITY?: string;
   /** Public Google OAuth web client id. Set to show the Google sign-in button; the API must use the same id. */
   readonly VITE_GOOGLE_CLIENT_ID?: string;
+  /** Public Kakao JavaScript key. Set to show the Kakao sign-in button. */
+  readonly VITE_KAKAO_JS_KEY?: string;
 }
 
 interface ImportMeta {

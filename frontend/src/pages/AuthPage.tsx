@@ -2,23 +2,21 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Check, LockKeyhole, Mail, UserRound } from 'lucide-react'
 import GoogleSignInButton from '../components/GoogleSignInButton'
+import KakaoSignInButton from '../components/KakaoSignInButton'
 import Logo from '../components/Logo'
 import { useApp } from '../context/AppContext'
 import { ApiClientError } from '../services/apiClient'
 import { describeAuthError } from '../services/authApi'
 import { EMAIL_MESSAGE, isValidSignupEmail } from '../services/emailValidation'
+import { decodeKakaoState, kakaoRedirectUri } from '../services/kakaoIdentity'
 import './JourneyPages.css'
 
-function KakaoMark() {
-  return (
-    <svg className="auth-entry-kakao-mark" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-      <path fill="#191919" d="M12 3C6.48 3 2 6.58 2 10.9c0 2.74 1.78 5.15 4.5 6.55-.15.54-.54 1.96-.62 2.27-.09.36.13.35.27.26.11-.07 1.78-1.21 2.5-1.7.77.11 1.56.17 2.35.17 5.52 0 10-3.58 10-7.9S17.52 3 12 3z" />
-    </svg>
-  )
-}
+type SocialPending =
+  | { provider: 'google'; credential: string }
+  | { provider: 'kakao'; accessToken: string }
 
 export default function AuthPage() {
-  const { isLoggedIn, login, loginWithGoogle, signup, profile, authUser } = useApp()
+  const { isLoggedIn, login, loginWithGoogle, loginWithKakao, signup, profile, authUser } = useApp()
   const location = useLocation()
   const navigate = useNavigate()
   const isSignup = location.pathname === '/signup'
@@ -29,18 +27,32 @@ export default function AuthPage() {
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [showPasswordLogin, setShowPasswordLogin] = useState(false)
-  /** Held only in memory while a new Google account waits for an email; Google's ID token expires within an hour. */
-  const [googleCredential, setGoogleCredential] = useState<string | null>(null)
-  const [googleEmail, setGoogleEmail] = useState('')
+  /** Held only in memory while a new social account waits for an email; provider tokens expire quickly. */
+  const [socialPending, setSocialPending] = useState<SocialPending | null>(null)
+  const [socialEmail, setSocialEmail] = useState('')
   const params = new URLSearchParams(location.search)
-  const requestedPath = params.get('returnTo') || '/mypage'
+  const kakaoCode = params.get('code')
+  const kakaoStatePath = decodeKakaoState(params.get('state'))
+  const kakaoError = params.get('error')
+  const requestedPath = params.get('returnTo') || (kakaoStatePath.startsWith('/') ? kakaoStatePath : '/mypage') || '/mypage'
   const returnTo = requestedPath.startsWith('/') && !requestedPath.startsWith('//') && !requestedPath.includes('\\') ? requestedPath : '/mypage'
-  const authSearch = params.has('returnTo') ? `?returnTo=${encodeURIComponent(returnTo)}` : ''
+  const authSearch = params.has('returnTo') || kakaoStatePath.startsWith('/') ? `?returnTo=${encodeURIComponent(returnTo)}` : ''
 
   useEffect(() => {
     setShowPasswordLogin(false)
     setError('')
   }, [isSignup])
+
+  useEffect(() => {
+    if (isLoggedIn || isSignup || !kakaoCode || submitting) return
+    if (kakaoError) {
+      setError('카카오 로그인을 취소했거나 완료하지 못했어요.')
+      navigate(`/login${authSearch}`, { replace: true })
+      return
+    }
+    void continueWithKakaoCode(kakaoCode)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once when Kakao redirects back with ?code=
+  }, [kakaoCode])
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
@@ -68,28 +80,75 @@ export default function AuthPage() {
     if (submitting) return
     setSubmitting(true); setError('')
     try {
-      if (await loginWithGoogle(credential, enteredEmail) === 'EMAIL_REQUIRED') { setGoogleCredential(credential); return }
-      setGoogleCredential(null); setGoogleEmail(''); setPassword('')
+      if (await loginWithGoogle(credential, enteredEmail) === 'EMAIL_REQUIRED') {
+        setSocialPending({ provider: 'google', credential })
+        return
+      }
+      setSocialPending(null); setSocialEmail(''); setPassword('')
       navigate(returnTo, { replace: true })
     } catch (caught) {
       setError(describeAuthError(caught))
-      // A rejected or expired Google token cannot be reused; the user signs in with Google again.
-      if (caught instanceof ApiClientError && caught.status === 401) setGoogleCredential(null)
+      if (caught instanceof ApiClientError && caught.status === 401) setSocialPending(null)
     } finally {
       setSubmitting(false)
     }
   }
 
-  function submitGoogleEmail(event: React.FormEvent) {
-    event.preventDefault()
-    if (!googleCredential) return
-    if (!googleEmail.trim()) { setError('이메일을 입력해 주세요.'); return }
-    if (!isValidSignupEmail(googleEmail)) { setError(EMAIL_MESSAGE); return }
-    void continueWithGoogle(googleCredential, googleEmail)
+  async function continueWithKakaoAccessToken(accessToken: string, enteredEmail?: string) {
+    if (submitting) return
+    setSubmitting(true); setError('')
+    try {
+      const result = await loginWithKakao(enteredEmail === undefined ? { accessToken } : { accessToken, email: enteredEmail })
+      if (result.status === 'EMAIL_REQUIRED') {
+        setSocialPending({ provider: 'kakao', accessToken: result.providerAccessToken || accessToken })
+        return
+      }
+      setSocialPending(null); setSocialEmail(''); setPassword('')
+      navigate(returnTo, { replace: true })
+    } catch (caught) {
+      setError(describeAuthError(caught))
+      if (caught instanceof ApiClientError && caught.status === 401) setSocialPending(null)
+    } finally {
+      setSubmitting(false)
+    }
   }
 
-  function cancelGoogleSignup() {
-    setGoogleCredential(null); setGoogleEmail(''); setError('')
+  async function continueWithKakaoCode(authorizationCode: string) {
+    if (submitting) return
+    setSubmitting(true); setError('')
+    try {
+      const redirectUri = kakaoRedirectUri()
+      const result = await loginWithKakao({ authorizationCode, redirectUri })
+      navigate(`/login${authSearch}`, { replace: true })
+      if (result.status === 'EMAIL_REQUIRED') {
+        if (!result.providerAccessToken) {
+          setError('카카오 계정 이메일을 확인하지 못했어요. 다시 시도해 주세요.')
+          return
+        }
+        setSocialPending({ provider: 'kakao', accessToken: result.providerAccessToken })
+        return
+      }
+      setSocialPending(null); setSocialEmail(''); setPassword('')
+      navigate(returnTo, { replace: true })
+    } catch (caught) {
+      setError(describeAuthError(caught))
+      navigate(`/login${authSearch}`, { replace: true })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  function submitSocialEmail(event: React.FormEvent) {
+    event.preventDefault()
+    if (!socialPending) return
+    if (!socialEmail.trim()) { setError('이메일을 입력해 주세요.'); return }
+    if (!isValidSignupEmail(socialEmail)) { setError(EMAIL_MESSAGE); return }
+    if (socialPending.provider === 'google') void continueWithGoogle(socialPending.credential, socialEmail)
+    else void continueWithKakaoAccessToken(socialPending.accessToken, socialEmail)
+  }
+
+  function cancelSocialSignup() {
+    setSocialPending(null); setSocialEmail(''); setError('')
   }
 
   const edit = (setter: (value: string) => void) => (event: React.ChangeEvent<HTMLInputElement>) => { setter(event.target.value); setError('') }
@@ -158,16 +217,16 @@ export default function AuthPage() {
           <h2>{profile.name}님,<br />다시 만나 반가워요!</h2>
           <p className="muted">{authUser?.email}</p>
           <Link className="button button-primary auth-submit" to={returnTo}>계속 둘러보기</Link>
-        </div> : googleCredential ? <>
+        </div> : socialPending ? <>
           {brandHeader}
-          <form onSubmit={submitGoogleEmail} className="auth-form auth-form-minimal auth-google-email" noValidate>
+          <form onSubmit={submitSocialEmail} className="auth-form auth-form-minimal auth-google-email" noValidate>
             <div className="form-field">
-              <label className="sr-only" htmlFor="auth-google-email">이메일</label>
-              <div className="auth-input"><Mail size={18} aria-hidden="true" /><input id="auth-google-email" type="email" value={googleEmail} onChange={edit(setGoogleEmail)} maxLength={254} autoComplete="email" placeholder="이메일" /></div>
+              <label className="sr-only" htmlFor="auth-social-email">이메일</label>
+              <div className="auth-input"><Mail size={18} aria-hidden="true" /><input id="auth-social-email" type="email" value={socialEmail} onChange={edit(setSocialEmail)} maxLength={254} autoComplete="email" placeholder="이메일" /></div>
             </div>
             {error && <p className="field-error" role="alert" style={{ whiteSpace: 'pre-line' }}>{error}</p>}
             <button type="submit" className="button button-primary auth-submit" disabled={submitting} aria-busy={submitting}>{submitting ? '처리 중이에요…' : '시작하기'}</button>
-            <button type="button" className="button button-secondary auth-submit" disabled={submitting} onClick={cancelGoogleSignup}>취소</button>
+            <button type="button" className="button button-secondary auth-submit" disabled={submitting} onClick={cancelSocialSignup}>취소</button>
           </form>
         </> : isSignup ? <>
           {brandHeader}
@@ -184,17 +243,7 @@ export default function AuthPage() {
           {brandHeader}
           <div className="auth-entry-stack">
             <GoogleSignInButton variant="entry" mode="signin" disabled={submitting} onCredential={credential => void continueWithGoogle(credential)} />
-            <button
-              type="button"
-              className="auth-entry-btn auth-entry-kakao"
-              disabled
-              aria-disabled="true"
-              title="카카오 로그인은 준비 중이에요"
-            >
-              <KakaoMark />
-              <span>카카오로 시작하기</span>
-              <span className="auth-entry-soon">준비 중</span>
-            </button>
+            <KakaoSignInButton disabled={submitting} state={returnTo === '/mypage' ? '' : returnTo} />
             <button
               type="button"
               className="auth-entry-btn auth-entry-general"

@@ -82,7 +82,8 @@ class GoogleIdTokenVerifierTest {
 
     @Test
     void reportsUnavailableWhenNotConfigured() {
-        GoogleIdTokenVerifier disabled = new GoogleIdTokenVerifier(new SocialLoginProperties(new SocialLoginProperties.Google("")));
+        GoogleIdTokenVerifier disabled = new GoogleIdTokenVerifier(new SocialLoginProperties(
+                new SocialLoginProperties.Google(""), new SocialLoginProperties.Kakao("")));
 
         assertThatThrownBy(() -> disabled.verify(sign(GOOGLE_KEY, claims -> {})))
                 .isInstanceOf(SocialLoginUnavailableException.class);

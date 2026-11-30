@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Navigate, Route, Routes, Link } from 'react-router-dom';
+import { Navigate, Route, Routes, Link, useLocation } from 'react-router-dom';
 import Layout from './components/Layout';
 import SplashScreen from './components/SplashScreen';
 import XpGainToast from './components/XpGainToast';
@@ -7,6 +7,12 @@ import { useApp } from './context/AppContext';
 import HomePage from './pages/HomePage';
 import SearchPage from './pages/SearchPage';
 import ItemDetailPage from './pages/ItemDetailPage';
+
+/** Keep Kakao ?code= when sending guests from / to /login. */
+function GuestHomeRedirect() {
+  const location = useLocation();
+  return <Navigate to={`/login${location.search}`} replace />;
+}
 const AuthPage = lazy(() => import('./pages/AuthPage'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage'));
 const EditItemPage = lazy(() => import('./pages/EditItemPage'));
@@ -31,7 +37,7 @@ export default function App() {
   }
   return <Layout><XpGainToast /><Suspense fallback={<div className="page-container empty-state" role="status"><span className="loading-dot" />화면을 준비하고 있어요.</div>}>
     <Routes>
-      <Route path="/" element={isLoggedIn ? <HomePage /> : <Navigate to="/login" replace />} />
+      <Route path="/" element={isLoggedIn ? <HomePage /> : <GuestHomeRedirect />} />
       <Route path="/search" element={<SearchPage />} />
       <Route path="/community" element={<CommunityPage />} />
       <Route path="/community/write" element={<CommunityWritePage />} />

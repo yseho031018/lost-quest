@@ -72,6 +72,37 @@ export async function googleLogin(credential: string, email?: string, config: Re
   return { status: 'SIGNED_IN', login: parseLoginResult(value) };
 }
 
+export type KakaoLoginResult =
+  | { status: 'SIGNED_IN'; login: LoginResult }
+  | { status: 'EMAIL_REQUIRED'; providerAccessToken?: string };
+
+export type KakaoLoginInput =
+  | { accessToken: string; email?: string }
+  | { authorizationCode: string; redirectUri: string; email?: string };
+
+/**
+ * Signs in with a Kakao access token or an OAuth authorization code. EMAIL_REQUIRED means Kakao gave no verified
+ * email for a new account: call again with providerAccessToken (or accessToken) and the email the user entered.
+ */
+export async function kakaoLogin(input: KakaoLoginInput, config: RequestConfig = {}): Promise<KakaoLoginResult> {
+  const enteredEmail = input.email?.trim();
+  if (enteredEmail !== undefined && !isValidSignupEmail(enteredEmail)) throw new ApiClientError('INVALID_INPUT', EMAIL_MESSAGE);
+  const body = 'accessToken' in input
+    ? (enteredEmail === undefined ? { accessToken: input.accessToken } : { accessToken: input.accessToken, email: enteredEmail })
+    : (enteredEmail === undefined
+      ? { authorizationCode: input.authorizationCode, redirectUri: input.redirectUri }
+      : { authorizationCode: input.authorizationCode, redirectUri: input.redirectUri, email: enteredEmail });
+  const value = await apiRequest('/api/auth/social/kakao', { ...config, method: 'POST', body });
+  if (value && typeof value === 'object' && (value as Record<string, unknown>).status === 'EMAIL_REQUIRED') {
+    const providerAccessToken = typeof (value as Record<string, unknown>).providerAccessToken === 'string'
+      ? ((value as Record<string, unknown>).providerAccessToken as string).trim() || undefined
+      : undefined;
+    return { status: 'EMAIL_REQUIRED', providerAccessToken };
+  }
+  if (!value || typeof value !== 'object' || (value as Record<string, unknown>).status !== 'SIGNED_IN') throw invalidResponse();
+  return { status: 'SIGNED_IN', login: parseLoginResult(value) };
+}
+
 export const MAX_NICKNAME_LENGTH = 20;
 function sessionToken(): string {
   const session = loadAuthSession();
@@ -120,7 +151,8 @@ export function describeAuthError(error: unknown): string {
   if (!(error instanceof ApiClientError)) return '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.';
   if (error.serverCode === 'VALIDATION_ERROR' && error.fieldErrors.length > 0) {
     const labels: Record<string, string> = { email: '이메일', password: '비밀번호', nickname: '닉네임', passwordWithinBcryptLimit: '비밀번호',
-      currentPassword: '현재 비밀번호', newPassword: '새 비밀번호', newPasswordWithinBcryptLimit: '새 비밀번호', credential: '구글 로그인 정보' };
+      currentPassword: '현재 비밀번호', newPassword: '새 비밀번호', newPasswordWithinBcryptLimit: '새 비밀번호',
+      credential: '구글 로그인 정보', accessToken: '카카오 로그인 정보' };
     return error.fieldErrors.map(({ field, message }) => `${labels[field] ?? field}: ${message}`).join('\n');
   }
   return error.message;
