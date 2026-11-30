@@ -25,9 +25,12 @@ export function getKakaoJsKey(): string {
   return (import.meta.env.VITE_KAKAO_JS_KEY ?? '').trim();
 }
 
-/** Exact redirect URI registered in Kakao Developers (must match authorize + token exchange). */
+/**
+ * Exact redirect URI for Kakao authorize + token exchange.
+ * Use the site origin only (no path): KOE006 if this is not listed under the JavaScript key's Redirect URIs.
+ */
 export function kakaoRedirectUri(origin: string = window.location.origin): string {
-  return `${origin.replace(/\/$/, '')}/login`;
+  return origin.replace(/\/$/, '');
 }
 
 /**

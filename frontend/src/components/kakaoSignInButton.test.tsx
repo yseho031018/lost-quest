@@ -41,7 +41,7 @@ it('starts Kakao authorize with the login redirect URI', async () => {
   });
 
   expect(authorize).toHaveBeenCalledWith({
-    redirectUri: `${window.location.origin}/login`,
+    redirectUri: window.location.origin.replace(/\/$/, ''),
     state: encodeKakaoState('/search'),
   });
   expect(authorize.mock.calls[0][0].state).not.toContain('/');
