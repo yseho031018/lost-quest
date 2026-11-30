@@ -82,6 +82,12 @@ class CommunityControllerTest {
         read(null, path).andExpect(status().isUnauthorized());
         read(c, postPath(type) + "/questions").andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
         read(a, "/api/community/questions").andExpect(jsonPath("$.items[0].id").value(id));
+        // Author gets an activity notice; the private question body is not copied into it.
+        JsonNode authorActivity = body(read(a, "/api/me/activity").andExpect(status().isOk()));
+        assertThat(authorActivity.get("notifications").toString())
+            .contains("새 비공개 질문")
+            .doesNotContain("안쪽에 스티커가 있나요?");
+        read(b, "/api/me/activity").andExpect(status().isOk()).andExpect(jsonPath("$.notifications").isEmpty());
         send(b, path + "/answer", Map.of("message", "타인 답변")).andExpect(status().isForbidden());
         send(c, path + "/answer", Map.of("message", "타인 답변")).andExpect(status().isForbidden());
         send(d, path + "/answer", Map.of("message", "관리자 답변")).andExpect(status().isForbidden());
@@ -95,6 +101,11 @@ class CommunityControllerTest {
         assertThat(saved.getAnswer()).isEqualTo("네, 소유자 확인 절차로 진행해 주세요.");
         read(b, path).andExpect(jsonPath("$.answer").value(saved.getAnswer()))
             .andExpect(jsonPath("$.email").doesNotExist()).andExpect(jsonPath("$.requester").doesNotExist());
+        // Asker is notified of the answer; again without the private answer text.
+        JsonNode askerActivity = body(read(b, "/api/me/activity").andExpect(status().isOk()));
+        assertThat(askerActivity.get("notifications").toString())
+            .contains("비공개 질문 답변")
+            .doesNotContain(saved.getAnswer());
         String publicBody = read(null, "/api/" + type + "-items").andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(publicBody).doesNotContain("안쪽에 스티커가 있나요?", saved.getAnswer(), "community-requester@");
     }
