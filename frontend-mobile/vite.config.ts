@@ -52,6 +52,8 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5174,
       strictPort: true,
+      // Cloudflare quick tunnels / phone demos hit Vite via a public Host header.
+      allowedHosts: true,
       // The backend CORS list only names the web frontend, so the proxied request drops its Origin header.
       proxy: {
         '/api': {

@@ -47,6 +47,11 @@ export default defineConfig(({ mode }) => {
       }),
     },
     optimizeDeps: { include: ['@huggingface/transformers'] },
-    server: { port: 5173, strictPort: true },
+    server: {
+      port: 5173,
+      strictPort: true,
+      // Cloudflare quick tunnels / phone demos hit Vite via a public Host header.
+      allowedHosts: true,
+    },
   };
 });
