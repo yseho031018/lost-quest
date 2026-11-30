@@ -19,13 +19,15 @@ public class CommunityService {
     private final CommunityReportRepository reports;
     private final CommunityWriteLimiter limiter;
     private final MatchNotificationRepository matchNotifications;
+    private final ActivityService activity;
 
     public CommunityService(CurrentUserReader users, LostItemRepository lost, FoundItemRepository found,
             CommunityQuestionRepository questions, CommunityReportRepository reports, CommunityWriteLimiter limiter,
-            MatchNotificationRepository matchNotifications) {
+            MatchNotificationRepository matchNotifications, ActivityService activity) {
         this.users = users; this.lost = lost; this.found = found;
         this.questions = questions; this.reports = reports; this.limiter = limiter;
         this.matchNotifications = matchNotifications;
+        this.activity = activity;
     }
     private record Post(User author, String title, boolean hidden, boolean open) {}
     private Post post(CommunityItemType type, Long id, boolean lock) {
@@ -74,6 +76,9 @@ public class CommunityService {
         if (post.author().getId().equals(viewer.getId())) throw new WorkflowConflictException("본인 게시글에는 질문을 보낼 수 없습니다.");
         limiter.check(viewer.getId(), "question", 20);
         CommunityQuestion saved = questions.saveAndFlush(new CommunityQuestion(type, id, post.title(), post.author(), viewer, message.trim()));
+        // Activity inbox only — no push. Do not put the private question body in the title/message.
+        activity.notify(post.author(), "새 비공개 질문",
+                "‘" + post.title() + "’에 비공개 질문이 도착했어요. 질문함에서 확인해 주세요.");
         return CommunityQuestionResponse.from(saved, viewer.getId());
     }
     @Transactional
@@ -86,6 +91,8 @@ public class CommunityService {
         if (q.getAnswer() != null) throw new WorkflowConflictException("이미 답변한 질문입니다. 답변은 덮어쓸 수 없습니다.");
         limiter.check(viewer.getId(), "answer", 30);
         q.answer(message.trim());
+        activity.notify(q.getRequester(), "비공개 질문 답변",
+                "‘" + q.getItemTitle() + "’ 질문에 답변이 도착했어요. 질문함에서 확인해 주세요.");
         return CommunityQuestionResponse.from(q, viewer.getId());
     }
     @Transactional
