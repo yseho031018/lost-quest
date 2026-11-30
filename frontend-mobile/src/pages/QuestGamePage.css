@@ -30,7 +30,7 @@
 .quest-intro-icon { width:58px; height:58px; border-radius:16px; display:grid; place-items:center; background:#eaf2ff; color:var(--blue); }
 .quest-intro h2 { font-size:1.375rem; color:var(--navy); letter-spacing:-.03em; }
 .quest-steps { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; width:100%; max-width:860px; text-align:left; }
-.quest-steps li { display:flex; gap:10px; align-items:flex-start; padding:13px 14px; border-radius:10px; background:var(--pale); color:#5f7586; font-size:0.875rem; line-height:1.6; }
+.quest-steps li { display:flex; gap:10px; align-items:flex-start; padding:13px 14px; border-radius:10px; background:var(--pale); color:#2c4558; font-size:1.0625rem; font-weight:500; line-height:1.65; }
 .quest-steps b { flex-shrink:0; width:24px; height:24px; border-radius:50%; display:grid; place-items:center; background:var(--navy); color:#fff; font-size:0.8125rem; }
 .quest-steps strong { color:var(--navy); }
 .quest-start { min-width:180px; margin-top:4px; }

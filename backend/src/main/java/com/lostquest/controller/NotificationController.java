@@ -50,6 +50,11 @@ public class NotificationController {
         return notificationService.markRead(jwt.getSubject(), id);
     }
 
+    @PostMapping("/{id}/dismiss")
+    public UnreadCountResponse dismiss(@AuthenticationPrincipal Jwt jwt, @PathVariable @Positive Long id) {
+        return notificationService.dismiss(jwt.getSubject(), id);
+    }
+
     @PostMapping("/read-all")
     public UnreadCountResponse markAllRead(@AuthenticationPrincipal Jwt jwt) {
         return notificationService.markAllRead(jwt.getSubject());

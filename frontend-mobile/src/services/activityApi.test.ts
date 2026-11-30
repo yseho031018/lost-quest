@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearAuthSession, saveAuthSession } from './authSession';
-import { createReturn, loadActivity, markActivityRead, parseReturn, returnAction, setupOwnership } from './activityApi';
+import { createReturn, dismissActivity, loadActivity, markActivityRead, parseReturn, returnAction, setupOwnership } from './activityApi';
 const TOKEN = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIyIn0.c2ln';
 const found = { id: 7, userId: 3, title: '지갑', category: '지갑', color: '검정', location: '서울역',
   region: '서울', description: '지갑입니다', foundDate: '2026-10-01', status: 'STORED',
@@ -64,6 +64,20 @@ describe('account activity API', () => {
     await markActivityRead(); await setupOwnership(7,'내부 색상은?','파란색');
     expect(fetch.mock.calls[0][0]).toBe('http://localhost:8080/api/me/activity/read-all');
     expect(fetch.mock.calls[1][0]).toBe('http://localhost:8080/api/found-items/7/ownership');
+  });
+  it('dismisses one activity notification and treats a missing one as already gone', async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(json({ status: 404, code: 'NOT_FOUND', message: '알림을 찾을 수 없습니다.' }, 404));
+    vi.stubGlobal('fetch', fetch);
+    await dismissActivity('12');
+    await dismissActivity('12');
+    expect(fetch.mock.calls.map(([url, init]) => `${(init as RequestInit).method} ${url}`)).toEqual([
+      'POST http://localhost:8080/api/me/activity/12/dismiss',
+      'POST http://localhost:8080/api/me/activity/12/dismiss',
+    ]);
+    await expect(dismissActivity('0')).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
   it.each([null,{...request,id:0},{...request,status:'UNKNOWN'},{...request,foundItem:null}])('rejects malformed return responses %#',body=>{
     expect(()=>parseReturn(body)).toThrow();

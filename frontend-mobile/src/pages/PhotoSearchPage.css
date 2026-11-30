@@ -3,7 +3,7 @@
 .photo-search-hero{margin-top:14px;padding:30px 28px;border-radius:18px;background:linear-gradient(125deg,#eef4ff,#f5f1ff 60%,#ecf8f4);border:1px solid #e0e8f3}
 .photo-search-hero .eyebrow{display:inline-flex;align-items:center;gap:6px;color:#6f58b4}
 .photo-search-hero h1{margin-top:10px;font-size:2rem;line-height:1.35;letter-spacing:-.05em;color:#1b3a52}
-.photo-search-hero p{margin-top:12px;color:#5f7587;line-height:1.75;font-size:.9375rem}
+.photo-search-hero p{margin-top:12px;color:#2c4558;line-height:1.7;font-size:1.125rem;font-weight:550}
 .photo-search-hero p strong{color:#2b5f8f}
 .photo-search-privacy{display:flex;align-items:center;gap:8px;margin-top:16px;padding:10px 13px;border-radius:10px;background:#ffffffb3;color:#4c7d6d;font-size:.8125rem}
 .photo-search-panel{margin-top:18px;padding:24px;display:grid;gap:14px}
@@ -52,7 +52,7 @@
 .photo-search-disclaimer{margin-top:12px;color:#8a9aa7;font-size:.75rem;line-height:1.6}
 .photo-search-cta{margin-top:16px;padding:20px;display:grid;gap:14px;background:#f4f8fc;border-color:#dde8f3}
 .photo-search-cta strong{color:#1b3a52}
-.photo-search-cta p{margin-top:4px;color:#5f7587;font-size:.875rem;line-height:1.6}
+.photo-search-cta p{margin-top:4px;color:#2c4558;font-size:1.0625rem;font-weight:550;line-height:1.65}
 .photo-search-cta-actions{display:flex;flex-wrap:wrap;gap:8px}
 .photo-search-spin{animation:photo-search-spin .8s linear infinite}
 @keyframes photo-search-spin{to{transform:rotate(360deg)}}

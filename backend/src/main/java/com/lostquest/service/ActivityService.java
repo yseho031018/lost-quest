@@ -1,6 +1,7 @@
 package com.lostquest.service;
 import com.lostquest.dto.*;
 import com.lostquest.entity.*;
+import com.lostquest.exception.ResourceNotFoundException;
 import com.lostquest.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,4 +44,12 @@ public class ActivityService {
     }
     @Transactional
     public void markRead(User user) { notifications.markAllRead(user.getId(), Instant.now()); }
+
+    /** Removes one activity message. Experience stays; these messages are not created again by a refresh. */
+    @Transactional
+    public void dismiss(User user, Long id) {
+        if (notifications.deleteByIdAndUser_Id(id, user.getId()) == 0) {
+            throw new ResourceNotFoundException("알림을 찾을 수 없습니다.");
+        }
+    }
 }

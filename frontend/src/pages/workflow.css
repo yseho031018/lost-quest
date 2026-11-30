@@ -178,25 +178,37 @@
 .achievement.locked .achievement-icon { filter: grayscale(1); opacity: .5; }
 .achievement.locked h3 { color: #91a0af; }
 .profile-notification { display: flex; align-items: flex-start; gap: 17px; padding: 21px; }
-.profile-notification > div, .profile-return > div, .admin-item > div { min-width: 0; overflow-wrap: anywhere; }
-.profile-notification.unread { background: #fcfdff; border-color: #dbe9fb; }
-.profile-notification h3 { display: flex; align-items: center; gap: 7px; font-size: 1.0625rem; margin: 2px 0 8px; }
-.profile-notification p { font-size: 0.9375rem; line-height: 1.75; color: #7b8da0; margin: 0 0 10px; }
-.profile-notification time { font-size: 0.875rem; color: #9aabba; }
+.profile-notification > div, .profile-return > div, .admin-item > div { min-width: 0; }
+.profile-return > div, .admin-item > div { overflow-wrap: break-word; }
+/* anywhere on a shrinking flex item makes Chrome drop the spaces in the sentence. */
+.card.profile-notification { background: #f3f5f8; border-color: #d5dee6; }
+.card.profile-notification.unread { background: #e3f0ff; border-color: #6aa6ef; box-shadow: inset 4px 0 0 #2874ed; }
+.profile-notification .profile-activity-icon { background: #e7edf2; color: #8aa0b3; }
+.profile-notification.unread .profile-activity-icon { background: #d4e7ff; color: #1a66d6; }
+.profile-notification h3 { display: flex; align-items: flex-start; gap: 8px; font-size: 1.125rem; margin: 2px 0 8px; color: #7d8d9d; font-weight: 600; }
+.profile-notification.unread h3 { color: #102a40; font-weight: 750; }
+.profile-notification p { font-size: 1.0625rem; line-height: 1.75; color: #7f8f9e; margin: 0 0 10px; overflow-wrap: break-word; }
+.profile-notification.unread p { color: #1b384f; font-weight: 600; }
+.notification-dismiss { margin-left: auto; flex-shrink: 0; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: #5d7388; cursor: pointer; }
+.notification-dismiss:hover, .notification-dismiss:focus-visible { background: #e4ebf2; color: #1d3a52; }
+.card.profile-notification.unread .notification-dismiss:hover, .card.profile-notification.unread .notification-dismiss:focus-visible { background: #c9dff8; color: #123a66; }
+.notification-dismiss:disabled { opacity: .45; cursor: default; }
+.profile-notification time { font-size: 0.9375rem; color: #8b9bab; }
+.profile-notification.unread time { color: #1f5f96; font-weight: 700; }
+.notification-sentence { min-width: 0; flex: 1 1 auto; overflow-wrap: normal; word-break: normal; }
+.notification-sentence > span { display: block; overflow-wrap: break-word; word-break: keep-all; }
 .match-notification-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .match-notification-actions .button { display: inline-flex; align-items: center; gap: 5px; }
 .match-notification-status { min-height: 1.5em; margin: -6px 0 12px; font-size: 0.875rem; color: #6f8597; line-height: 1.7; }
 .match-notification-error { display: flex; align-items: flex-start; gap: 6px; margin: 0 0 12px; padding: 10px 13px; border-radius: 8px; font-size: 0.875rem; line-height: 1.7; color: #8a5a2b; background: #fff6ea; border: 1px solid #f3e1c6; }
 .match-notification-error svg { flex-shrink: 0; margin-top: 4px; }
 .match-notifications { list-style: none; padding: 0; margin: 0; }
-.match-notification-new { font-size: 0.75rem; padding: 2px 7px; flex-shrink: 0; }
-.profile-notification h3 > span:last-child { min-width: 0; }
+.badge.match-notification-new { font-size: 0.8125rem; padding: 4px 9px; flex-shrink: 0; color: #fff; background: #2874ed; }
 .match-notification-meta { color: #3f6f97; font-weight: 600; }
 .match-notification-links { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; }
 .match-notification-links a { display: inline-flex; align-items: center; gap: 4px; font-size: 0.875rem; font-weight: 600; color: #2f6fa5; }
 .match-notification-links a:hover, .match-notification-links a:focus-visible { text-decoration: underline; }
 .match-notification-section + .demo-notification-section { margin-top: 36px; }
-.notification-dot { width: 5px; height: 5px; border-radius: 50%; background: #2874ed; }
 .profile-demo-tools { display: flex; justify-content: space-between; align-items: center; gap: 20px; border-top: 1px solid #e4eaf0; margin-top: 42px; padding-top: 23px; }
 .profile-demo-tools strong { font-size: 0.9375rem; color: #77899c; }
 .profile-demo-tools p { font-size: 0.875rem; color: #9aa7b4; margin: 8px 0 0; }
@@ -205,7 +217,7 @@
 .guide-intro .workflow-icon { background: white; margin: 0; }
 .guide-intro .eyebrow { color: #6d95c6; font-size: 0.875rem; letter-spacing: 1.5px; }
 .guide-intro h2 { font-size: 1.375rem; margin: 9px 0 10px; letter-spacing: -.5px; }
-.guide-intro p { font-size: 0.9375rem; color: #7a90a9; line-height: 1.8; margin: 0; }
+.guide-intro p { font-size: 1.0625rem; color: #2c4558; font-weight: 500; line-height: 1.8; margin: 0; }
 .guide-intro > .button { margin-left: auto; white-space: nowrap; flex-shrink: 0; font-size: 0.9375rem; }
 .guide-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 21px; }
 .guide-step { padding: 25px; display: flex; flex-direction: column; }
@@ -213,13 +225,13 @@
 .guide-step-icon { display: grid; place-items: center; width: 48px; height: 48px; background: #eff5ff; border-radius: 14px; color: #4d88cf; }
 .guide-step-top > span:last-child { font-size: 0.875rem; color: #96aec8; font-weight: 600; letter-spacing: 1px; }
 .guide-step h2 { font-size: 1.25rem; margin: 0 0 14px; letter-spacing: -.5px; line-height: 1.5; }
-.guide-step p { font-size: 0.9375rem; color: #7e8ea0; line-height: 1.9; margin: 0 0 19px; }
+.guide-step p { font-size: 1.0625rem; color: #2c4558; font-weight: 500; line-height: 1.8; margin: 0 0 19px; }
 .guide-step-hint { margin-top: auto; border-top: 1px solid #edf1f5; padding-top: 15px; font-size: 0.875rem; line-height: 1.9; color: #a0adba; }
 .guide-bottom-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; margin: 28px 0; }
 .guide-bottom-grid .card { padding: 28px; }
 .guide-bottom-grid svg { color: #7595b5; }
 .guide-bottom-grid h2 { font-size: 1.25rem; margin: 16px 0; }
-.guide-bottom-grid p { font-size: 0.9375rem; line-height: 1.9; color: #8796a6; }
+.guide-bottom-grid p { font-size: 1.0625rem; line-height: 1.8; color: #2c4558; font-weight: 500; }
 .guide-bottom-grid p:last-child { margin-bottom: 0; }
 .guide-cta { padding: 24px 7px 0; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .guide-cta h2 { font-size: 1.375rem; margin: 0 0 10px; letter-spacing: -.5px; }
@@ -281,7 +293,7 @@
   .profile-notification { padding: 17px 14px; gap: 12px; }
   .profile-notification .profile-activity-icon { width: 37px; height: 37px; border-radius: 11px; }
   .profile-notification h3 { font-size: 1rem; }
-  .profile-notification p { font-size: 0.875rem; }
+  .profile-notification p { font-size: 1rem; }
   .profile-demo-tools { align-items: flex-start; flex-wrap: wrap; }
   .profile-demo-tools p { font-size: 0.875rem; line-height: 1.8; }
   .profile-demo-tools .button { font-size: 0.875rem; padding: 9px 0 9px 9px; }
@@ -314,7 +326,7 @@
   .guide-intro > div:nth-child(2) { flex: 1; min-width: 200px; }
   .guide-intro .workflow-icon { width: 49px; height: 49px; border-radius: 16px; }
   .guide-intro h2 { font-size: 1.25rem; line-height: 1.6; }
-  .guide-intro p { font-size: 0.875rem; }
+  .guide-intro p { font-size: 1rem; }
   .guide-intro > .button { margin-left: 0; width: 100%; margin-top: 4px; }
   .guide-step { padding: 23px; }
   .guide-step-top { margin-bottom: 19px; }

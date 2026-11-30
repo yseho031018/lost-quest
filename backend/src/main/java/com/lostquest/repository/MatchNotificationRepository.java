@@ -24,18 +24,22 @@ public interface MatchNotificationRepository extends JpaRepository<MatchNotifica
 
     void deleteByFoundItemId(Long foundItemId);
 
-    /** Newest first; the lost item is fetched for its title (open-in-view is off). */
-    @Query("select n from MatchNotification n join fetch n.lostItem where n.user.id = :userId and " + VISIBLE + " order by n.id desc")
+    /** Newest first; the lost item is fetched for its title (open-in-view is off). Dismissed rows stay stored but are not listed. */
+    @Query("select n from MatchNotification n join fetch n.lostItem where n.user.id = :userId and n.dismissedAt is null and " + VISIBLE + " order by n.id desc")
     List<MatchNotification> findRecentForUser(@Param("userId") Long userId, Pageable pageable);
 
     /** Ownership is part of the lookup: another user's id behaves like a missing one. */
-    @Query("select n from MatchNotification n join fetch n.lostItem where n.id = :id and n.user.id = :userId and " + VISIBLE)
+    @Query("select n from MatchNotification n join fetch n.lostItem where n.id = :id and n.user.id = :userId and n.dismissedAt is null and " + VISIBLE)
     Optional<MatchNotification> findForUser(@Param("id") Long id, @Param("userId") Long userId);
 
-    @Query("select count(n) from MatchNotification n where n.user.id = :userId and n.readAt is null and " + VISIBLE)
+    /** Includes an already dismissed row so a second remove is idempotent and still proves ownership. */
+    @Query("select n from MatchNotification n join fetch n.lostItem where n.id = :id and n.user.id = :userId and " + VISIBLE)
+    Optional<MatchNotification> findOwned(@Param("id") Long id, @Param("userId") Long userId);
+
+    @Query("select count(n) from MatchNotification n where n.user.id = :userId and n.readAt is null and n.dismissedAt is null and " + VISIBLE)
     long countByUser_IdAndReadAtIsNull(@Param("userId") Long userId);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("update MatchNotification n set n.readAt = :now where n.user.id = :userId and n.readAt is null")
+    @Query("update MatchNotification n set n.readAt = :now where n.user.id = :userId and n.readAt is null and n.dismissedAt is null")
     int markAllRead(@Param("userId") Long userId, @Param("now") Instant now);
 }

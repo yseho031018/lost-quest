@@ -249,6 +249,37 @@ class MatchNotificationControllerTest {
     }
 
     @Test
+    @DisplayName("알림 지우기: 목록과 안 읽음에서 빠지고, 다시 지워도 같은 후보는 재생성되지 않으며, 타인 알림은 404")
+    void dismissHidesNotificationWithoutRenotifying() throws Exception {
+        registerFound(finderToken, "검은 지갑", "지갑", "검정", LOST, "서울");
+        registerFound(finderToken, "검정 카드지갑", "지갑", "검정", LOST.plusDays(1), "서울");
+        JsonNode list = json(perform(get("/api/notifications"), ownerToken));
+        long id = list.get("notifications").get(0).get("id").asLong();
+        long otherId = list.get("notifications").get(1).get("id").asLong();
+
+        JsonNode dismissed = json(perform(post("/api/notifications/" + id + "/dismiss"), ownerToken).andExpect(status().isOk()));
+        assertThat(dismissed.get("unreadCount").asLong()).isEqualTo(1);
+        assertThat(notificationRepository.findById(id).orElseThrow().getDismissedAt()).isNotNull();
+        JsonNode again = json(perform(post("/api/notifications/" + id + "/dismiss"), ownerToken).andExpect(status().isOk()));
+        assertThat(again.get("unreadCount").asLong()).isEqualTo(1);
+
+        JsonNode remaining = json(perform(get("/api/notifications"), ownerToken).andExpect(status().isOk()));
+        assertThat(remaining.get("notifications")).hasSize(1);
+        assertThat(remaining.get("notifications").get(0).get("id").asLong()).isEqualTo(otherId);
+        assertThat(remaining.get("unreadCount").asLong()).isEqualTo(1);
+
+        JsonNode refresh = json(perform(post("/api/notifications/refresh"), ownerToken).andExpect(status().isOk()));
+        assertThat(refresh.get("created").asInt()).isZero();
+        assertThat(notificationRepository.count()).isEqualTo(2);
+        assertThat(json(perform(get("/api/notifications"), ownerToken)).get("notifications")).hasSize(1);
+
+        perform(post("/api/notifications/" + otherId + "/dismiss"), finderToken).andExpect(status().isNotFound());
+        assertThat(notificationRepository.findById(otherId).orElseThrow().getDismissedAt()).isNull();
+        perform(post("/api/notifications/" + otherId + "/read"), ownerToken).andExpect(status().isOk());
+        perform(post("/api/notifications/" + id + "/read"), ownerToken).andExpect(status().isNotFound());
+    }
+
+    @Test
     @DisplayName("타인 알림: 목록에 없음, 읽음 처리 404 (존재 여부 노출 없음), 상태 변경 없음")
     void otherUsersNotificationsAreInvisible() throws Exception {
         registerFound(finderToken, "검은 지갑", "지갑", "검정", LOST, "서울");
@@ -266,7 +297,8 @@ class MatchNotificationControllerTest {
     @DisplayName("인증 없음/잘못된 토큰 401, 잘못된 ID 400, 없는 ID 404, limit 검증")
     void authenticationAndValidation() throws Exception {
         for (MockHttpServletRequestBuilder request : List.of(get("/api/notifications"), get("/api/notifications/unread-count"),
-                post("/api/notifications/1/read"), post("/api/notifications/read-all"), post("/api/notifications/refresh"))) {
+                post("/api/notifications/1/read"), post("/api/notifications/1/dismiss"),
+                post("/api/notifications/read-all"), post("/api/notifications/refresh"))) {
             perform(request, null).andExpect(status().isUnauthorized());
         }
         perform(get("/api/notifications"), "not.a.jwt").andExpect(status().isUnauthorized());
@@ -274,6 +306,8 @@ class MatchNotificationControllerTest {
         perform(post("/api/notifications/0/read"), ownerToken).andExpect(status().isBadRequest());
         perform(post("/api/notifications/abc/read"), ownerToken).andExpect(status().isBadRequest());
         perform(post("/api/notifications/99999999/read"), ownerToken).andExpect(status().isNotFound());
+        perform(post("/api/notifications/0/dismiss"), ownerToken).andExpect(status().isBadRequest());
+        perform(post("/api/notifications/99999999/dismiss"), ownerToken).andExpect(status().isNotFound());
         perform(get("/api/notifications?limit=0"), ownerToken).andExpect(status().isBadRequest());
         perform(get("/api/notifications?limit=101"), ownerToken).andExpect(status().isBadRequest());
         perform(get("/api/notifications?limit=100"), ownerToken).andExpect(status().isOk());
