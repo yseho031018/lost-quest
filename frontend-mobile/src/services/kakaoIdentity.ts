@@ -62,6 +62,20 @@ export function decodeKakaoState(state: string | null | undefined): string {
 
 let loading: Promise<KakaoSdk> | null = null;
 
+/** One-time OAuth codes must not be exchanged twice (React StrictMode remounts the AuthPage effect). */
+const claimedAuthorizationCodes = new Set<string>();
+
+/**
+ * Claims a Kakao authorization code for a single token exchange.
+ * Returns false if this code was already claimed in this page session.
+ */
+export function claimKakaoAuthorizationCode(code: string): boolean {
+  const trimmed = code.trim();
+  if (!trimmed || claimedAuthorizationCodes.has(trimmed)) return false;
+  claimedAuthorizationCodes.add(trimmed);
+  return true;
+}
+
 /** Adds the Kakao SDK script once and initializes it with the JS key. */
 export function loadKakaoIdentity(doc: Document = document, timeoutMs = 10_000): Promise<KakaoSdk> {
   const key = getKakaoJsKey();
@@ -122,4 +136,5 @@ export async function startKakaoAuthorize(redirectUri: string, state = ''): Prom
 /** Test helper. */
 export function resetKakaoIdentityLoader(): void {
   loading = null;
+  claimedAuthorizationCodes.clear();
 }
