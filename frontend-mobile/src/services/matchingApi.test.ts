@@ -15,7 +15,7 @@ describe('match response parsing', () => {
   it('maps both sources to their own detail routes, images and places without inventing values', () => {
     const result = parseItemMatches(RESPONSE, BASE);
     expect(result.lostItemId).toBe(12);
-    expect(result.minScore).toBe(40);
+    expect(result.minScore).toBe(30);
     const [lq, police] = result.matches;
     expect(lq).toMatchObject({
       id: 'LOST_QUEST:7', source: 'LOST_QUEST', routeId: 'api-found-7', score: 98, maxScore: 100, region: '서울', place: '서울숲역 2번 출구',

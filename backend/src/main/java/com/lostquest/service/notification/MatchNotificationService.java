@@ -71,7 +71,7 @@ public class MatchNotificationService {
     private static final Pattern CONTROL_CHARS = Pattern.compile("\\p{Cntrl}");
 
     /** Only strong candidates notify (e.g. category + color + date within 3 days = 73). Recommendations start at 40. */
-    public static final int NOTIFY_MIN_SCORE = 70;
+    public static final int NOTIFY_MIN_SCORE = 55;
     /** Per refresh, only a lost item's best candidates are considered for notifications. */
     public static final int NOTIFY_TOP_N = 5;
     /** Lost items lost earlier than this are no longer refreshed (their candidate windows have passed). */

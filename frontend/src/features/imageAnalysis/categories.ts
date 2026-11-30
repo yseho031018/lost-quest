@@ -65,7 +65,7 @@ export function categoryPrediction(ranked: { label: string; score: number }[]): 
   if (!match || !second) throw new Error('물품 종류 분류 결과가 올바르지 않습니다.');
   const margin = best.score - second.score;
   // Experimental acceptance rules, not calibrated accuracy probabilities.
-  return { id: match.id, label: match.label, score: best.score, margin, confident: match.id !== 'other' && best.score >= .35 && margin >= .12, source: 'auto' };
+  return { id: match.id, label: match.label, score: best.score, margin, confident: match.id !== 'other' && best.score >= .28 && margin >= .08, source: 'auto' };
 }
 
 export function manualCategory(id: string): CategoryPrediction {

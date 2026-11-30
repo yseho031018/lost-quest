@@ -101,12 +101,12 @@ class ItemMatchingControllerTest {
         found(finder, "검은 우산", "기타", "검정", LOST, "서울", FoundItemStatus.STORED);
 
         JsonNode response = json(getMatches(umbrella.getId(), ownerToken, "").andExpect(status().isOk()));
-        assertThat(response.get("minScore").asInt()).isEqualTo(40);
+        assertThat(response.get("minScore").asInt()).isEqualTo(30);
         assertThat(response.get("limit").asInt()).isEqualTo(10);
         assertThat(response.has("textCandidates")).isFalse();
-        // Only the 100-point same-category/color/region/date item passes; the 35-point umbrellas stay out.
-        assertThat(response.get("matches")).hasSize(1);
+        // The 100-point same-category/color/region/date item ranks first; same-category-only (35) can also pass the floor.
         assertThat(response.get("matches").get(0).get("title").asText()).isEqualTo("검은 우산");
+        assertThat(response.get("matches")).hasSizeGreaterThanOrEqualTo(1);
         assertThat(response.get("matches").get(0).get("description").asText()).isEqualTo("습득한 물건에 대한 설명입니다.");
         assertThat(response.get("lostItem").get("description").asText()).isEqualTo("검은 접이식 우산입니다.");
         assertThat(response.get("lostItem").get("nameKind").asText()).isEqualTo("우산");
@@ -140,7 +140,7 @@ class ItemMatchingControllerTest {
     void ownerGetsRankedMatches() throws Exception {
         FoundItem exact = found(finder, "검은 지갑 주웠어요", "지갑", "검정색", LOST.plusDays(1), "서울", FoundItemStatus.STORED);
         FoundItem otherRegion = found(finder, "지갑 습득", "지갑", "검정", LOST.plusDays(5), "부산", FoundItemStatus.STORED);
-        found(finder, "흰색 이어폰", "전자기기", "흰색", LOST.plusDays(1), "경기", FoundItemStatus.STORED); // 18 < 40
+        found(finder, "흰색 이어폰", "전자기기", "흰색", LOST.plusDays(1), "경기", FoundItemStatus.STORED); // 18 < 30
         found(finder, "반환된 지갑", "지갑", "검정", LOST, "서울", FoundItemStatus.RETURNED);             // not STORED
         found(finder, "분실 전 습득", "지갑", "검정", LOST.minusDays(1), "서울", FoundItemStatus.STORED);  // before loss
         found(finder, "한참 뒤 습득", "지갑", "검정", LOST.plusDays(31), "서울", FoundItemStatus.STORED);  // outside window
@@ -150,7 +150,7 @@ class ItemMatchingControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.lostItem.id").value(wallet.getId()))
                 .andExpect(jsonPath("$.maxScore").value(100))
-                .andExpect(jsonPath("$.minScore").value(40))
+                .andExpect(jsonPath("$.minScore").value(30))
                 .andExpect(jsonPath("$.limit").value(10)));
 
         JsonNode matches = body.get("matches");

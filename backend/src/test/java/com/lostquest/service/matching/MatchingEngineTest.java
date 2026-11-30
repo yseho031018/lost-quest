@@ -64,15 +64,16 @@ class MatchingEngineTest {
     @DisplayName("최소 점수 미만 제외, limit 적용, 같은 key 중복 제거")
     void thresholdLimitAndDedupe() {
         List<MatchCandidate> candidates = List.of(
-                lq(1, "지갑", null, null, LOST.plusDays(20)),                // 35 < 40
+                lq(1, "지갑", null, null, LOST.plusDays(20)),                // 35 (≥ 30)
                 lq(2, "지갑", null, null, LOST.plusDays(10)),                // 41
                 lq(3, "지갑", "검정", "서울", LOST),                          // 100
                 lq(3, "지갑", "검정", "서울", LOST),                          // duplicate key
                 lq(4, "가방", "검정", "서울", LOST));                         // 65
-        List<ScoredMatch> ranked = engine.rank(wallet, candidates, 40, 20);
-        assertThat(ranked).extracting(m -> m.candidate().key()).containsExactly("LOST_QUEST:3", "LOST_QUEST:4", "LOST_QUEST:2");
-        assertThat(engine.rank(wallet, candidates, 40, 2)).hasSize(2);
-        assertThat(engine.rank(wallet, List.of(), 40, 10)).isEmpty();
+        List<ScoredMatch> ranked = engine.rank(wallet, candidates, 30, 20);
+        assertThat(ranked).extracting(m -> m.candidate().key())
+                .containsExactly("LOST_QUEST:3", "LOST_QUEST:4", "LOST_QUEST:2", "LOST_QUEST:1");
+        assertThat(engine.rank(wallet, candidates, 30, 2)).hasSize(2);
+        assertThat(engine.rank(wallet, List.of(), 30, 10)).isEmpty();
     }
 
     @Test

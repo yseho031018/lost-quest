@@ -1,7 +1,7 @@
 /**
  * Reference indicators for explicitly requested browser photo comparisons and future server results.
  *
- * Nothing here calls a server, and nothing changes the 100-point match score, ranking or the 70-point
+ * Nothing here calls a server, and nothing changes the 100-point match score, ranking or the 55-point
  * notification threshold. Browser measurements have no calibrated high/medium/low bands.
  */
 

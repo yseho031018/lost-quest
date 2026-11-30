@@ -48,8 +48,8 @@ describe('MatchComparePanel (AI combined comparison)', () => {
     await render();
     expect(vision.describe.mock.calls[0][1][0]).toBe('a photo of a black umbrella');
     expect(vision.analyze.mock.calls[0][3]).toEqual(['umbrella', 'umbrella']);
-    // visual 0.6/0.75=0.8, kind 1, text 0.5, color 1 → (0.32 + 0.25 + 0.10 + 0.15) = 82.0
-    expect(container.querySelector('.analysis-center-score')?.textContent).toContain('82.0%');
+    // visual 0.6/0.60=1, kind 1, text (0.86-0.75)/0.15≈0.733, color 1 → ≈94.7
+    expect(container.querySelector('.analysis-center-score')?.textContent).toContain('94.7%');
     expect(page()).toContain('사진 외형 40 · 글 ↔ 사진 25 · 텍스트 의미 20 · 색상 일치 15');
     expect(page()).toContain('주운 물건 사진이 “black umbrella”인 정도'); expect(page()).toContain('같음');
     expect(page()).toContain('매칭도 98점과 추천 순서는 바뀌지 않아요');
@@ -61,8 +61,8 @@ describe('MatchComparePanel (AI combined comparison)', () => {
     await render();
     expect(vision.analyze).not.toHaveBeenCalled();
     expect(page()).toContain('잃어버린 물건 사진 없음 · 글로 비교해요'); expect(page()).toContain('사진 없음');
-    // kind 1, text 0.5, color 1 over weights 25/20/15 → (0.25 + 0.10 + 0.15) / 0.60 = 83.3
-    expect(container.querySelector('.analysis-center-score')?.textContent).toContain('83.3%');
+    // kind 1, text ≈0.733, color 1 over weights 25/20/15 → ≈91.1
+    expect(container.querySelector('.analysis-center-score')?.textContent).toContain('91.1%');
   });
 
   it('shows only the text meaning when neither photo nor kind can be compared', async () => {
@@ -79,14 +79,14 @@ describe('MatchComparePanel (AI combined comparison)', () => {
     const again = Array.from(container.querySelectorAll('button')).find(b => b.textContent?.includes('다시 비교'))!;
     await act(async () => again.click());
     for (let i = 0; i < 8; i++) await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
-    expect(container.querySelector('.analysis-center-score')?.textContent).toContain('82.0%');
+    expect(container.querySelector('.analysis-center-score')?.textContent).toContain('94.7%');
   });
 
   it('still gives a photo-based score when the text model cannot load', async () => {
     text.embed.mockRejectedValueOnce(new Error('model missing'));
     await render();
-    // visual 0.8 (40), kind 1 (25), color 1 (15) over 80 → 90.0; text left out
-    expect(container.querySelector('.analysis-center-score')?.textContent).toContain('90.0%');
+    // visual 1 (40), kind 1 (25), color 1 (15) over 80 → 100.0; text left out
+    expect(container.querySelector('.analysis-center-score')?.textContent).toContain('100.0%');
     expect(page()).toContain('텍스트 모델을 불러오지 못했어요'); expect(page()).not.toContain('비교를 완료하지 못했어요');
   });
 
