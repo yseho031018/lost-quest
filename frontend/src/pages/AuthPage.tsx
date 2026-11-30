@@ -8,7 +8,7 @@ import { useApp } from '../context/AppContext'
 import { ApiClientError } from '../services/apiClient'
 import { describeAuthError } from '../services/authApi'
 import { EMAIL_MESSAGE, isValidSignupEmail } from '../services/emailValidation'
-import { kakaoRedirectUri } from '../services/kakaoIdentity'
+import { decodeKakaoState, kakaoRedirectUri } from '../services/kakaoIdentity'
 import './JourneyPages.css'
 
 type SocialPending =
@@ -32,11 +32,11 @@ export default function AuthPage() {
   const [socialEmail, setSocialEmail] = useState('')
   const params = new URLSearchParams(location.search)
   const kakaoCode = params.get('code')
-  const kakaoState = params.get('state')
+  const kakaoStatePath = decodeKakaoState(params.get('state'))
   const kakaoError = params.get('error')
-  const requestedPath = params.get('returnTo') || (kakaoState?.startsWith('/') ? kakaoState : '/mypage') || '/mypage'
+  const requestedPath = params.get('returnTo') || (kakaoStatePath.startsWith('/') ? kakaoStatePath : '/mypage') || '/mypage'
   const returnTo = requestedPath.startsWith('/') && !requestedPath.startsWith('//') && !requestedPath.includes('\\') ? requestedPath : '/mypage'
-  const authSearch = params.has('returnTo') || (kakaoState?.startsWith('/') ?? false) ? `?returnTo=${encodeURIComponent(returnTo)}` : ''
+  const authSearch = params.has('returnTo') || kakaoStatePath.startsWith('/') ? `?returnTo=${encodeURIComponent(returnTo)}` : ''
 
   useEffect(() => {
     setShowPasswordLogin(false)

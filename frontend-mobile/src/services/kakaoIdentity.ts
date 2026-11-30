@@ -30,6 +30,33 @@ export function kakaoRedirectUri(origin: string = window.location.origin): strin
   return `${origin.replace(/\/$/, '')}/login`;
 }
 
+/**
+ * Kakao rejects path characters in {@code state}. Encode returnTo as URL-safe base64 (no + / =).
+ */
+export function encodeKakaoState(path: string): string {
+  const value = path.trim();
+  if (!value || value === '/') return '';
+  const bytes = new TextEncoder().encode(value);
+  let binary = '';
+  bytes.forEach(b => { binary += String.fromCharCode(b); });
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+/** Inverse of {@link encodeKakaoState}; invalid input falls back to empty. */
+export function decodeKakaoState(state: string | null | undefined): string {
+  const value = (state ?? '').trim();
+  if (!value) return '';
+  try {
+    const padded = value.replace(/-/g, '+').replace(/_/g, '/');
+    const pad = padded.length % 4 === 0 ? '' : '='.repeat(4 - (padded.length % 4));
+    const binary = atob(padded + pad);
+    const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  } catch {
+    return '';
+  }
+}
+
 let loading: Promise<KakaoSdk> | null = null;
 
 /** Adds the Kakao SDK script once and initializes it with the JS key. */
@@ -81,11 +108,13 @@ export async function startKakaoAuthorize(redirectUri: string, state = ''): Prom
   if (typeof api.Auth?.authorize !== 'function') {
     throw new Error('Kakao Auth.authorize is unavailable. Check the JavaScript SDK version.');
   }
-  api.Auth.authorize({
+  const encoded = encodeKakaoState(state);
+  const options: { redirectUri: string; scope: string; state?: string } = {
     redirectUri,
     scope: 'account_email,profile_nickname',
-    state: state || undefined,
-  });
+  };
+  if (encoded) options.state = encoded;
+  api.Auth.authorize(options);
 }
 
 /** Test helper. */

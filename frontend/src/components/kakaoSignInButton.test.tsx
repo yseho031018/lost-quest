@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { resetKakaoIdentityLoader, type KakaoSdk } from '../services/kakaoIdentity';
+import { encodeKakaoState, resetKakaoIdentityLoader, type KakaoSdk } from '../services/kakaoIdentity';
 import KakaoSignInButton from './KakaoSignInButton';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -43,8 +43,9 @@ it('starts Kakao authorize with the login redirect URI', async () => {
   expect(authorize).toHaveBeenCalledWith(expect.objectContaining({
     redirectUri: `${window.location.origin}/login`,
     scope: 'account_email,profile_nickname',
-    state: '/search',
+    state: encodeKakaoState('/search'),
   }));
+  expect(authorize.mock.calls[0][0].state).not.toContain('/');
 });
 
 it('explains when Kakao authorize is missing', async () => {
