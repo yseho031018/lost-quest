@@ -9,6 +9,7 @@ import com.lostquest.exception.SocialLoginUnavailableException;
 import com.lostquest.repository.SocialAccountRepository;
 import com.lostquest.repository.UserRepository;
 import com.lostquest.security.GoogleIdTokenVerifier;
+import com.lostquest.security.KakaoAccessTokenVerifier;
 import com.lostquest.security.SocialIdentity;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,12 +50,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class SocialLoginControllerTest {
 
     private static final String CREDENTIAL = "google-id-token";
+    private static final String KAKAO_TOKEN = "kakao-access-token";
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private UserRepository userRepository;
     @Autowired private SocialAccountRepository socialAccountRepository;
     @MockitoBean private GoogleIdTokenVerifier googleIdTokenVerifier;
+    @MockitoBean private KakaoAccessTokenVerifier kakaoAccessTokenVerifier;
 
     @Test
     void firstGoogleSignInCreatesPasswordlessUserAndSignsIn() throws Exception {
@@ -249,8 +252,56 @@ class SocialLoginControllerTest {
         assertThat(userRepository.findByEmail("hunter@gmail.com").orElseThrow().getPassword()).isNull();
     }
 
+    @Test
+    void firstKakaoSignInCreatesPasswordlessUserAndSignsIn() throws Exception {
+        kakaoReturns("kakao-1", "Hunter@Kakao.com", "카카오헌터");
+
+        JsonNode body = json(kakaoLogin(null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SIGNED_IN"))
+                .andExpect(jsonPath("$.user.email").value("hunter@kakao.com"))
+                .andExpect(jsonPath("$.user.nickname").value("카카오헌터"))
+                .andExpect(jsonPath("$.user.hasPassword").value(false)));
+
+        User saved = userRepository.findByEmail("hunter@kakao.com").orElseThrow();
+        assertThat(saved.getPassword()).isNull();
+        assertThat(socialAccountRepository.findByProviderAndProviderUserId(SocialProvider.KAKAO, "kakao-1"))
+                .hasValueSatisfying(account -> assertThat(account.getUser().getId()).isEqualTo(saved.getId()));
+        mockMvc.perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + body.get("accessToken").asText()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(saved.getId()));
+    }
+
+    @Test
+    void kakaoWithoutEmailAsksForOneThenFinishesWithEnteredEmail() throws Exception {
+        kakaoReturns("kakao-2", null, "닉");
+
+        kakaoLogin(null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("EMAIL_REQUIRED"));
+        assertThat(userRepository.count()).isZero();
+
+        kakaoLogin("New.Hunter@Example.com")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SIGNED_IN"))
+                .andExpect(jsonPath("$.user.email").value("new.hunter@example.com"))
+                .andExpect(jsonPath("$.user.nickname").value("닉"));
+        assertThat(socialAccountRepository.findByProviderAndProviderUserId(SocialProvider.KAKAO, "kakao-2")).isPresent();
+    }
+
+    @Test
+    void blankKakaoAccessTokenIs400() throws Exception {
+        mockMvc.perform(post("/api/auth/social/kakao").contentType(MediaType.APPLICATION_JSON).content("{\"accessToken\":\" \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[*].field", hasItem("accessToken")));
+    }
+
     private void googleReturns(String subject, String email, String name) {
         when(googleIdTokenVerifier.verify(CREDENTIAL)).thenReturn(new SocialIdentity(SocialProvider.GOOGLE, subject, email, name));
+    }
+
+    private void kakaoReturns(String subject, String email, String name) {
+        when(kakaoAccessTokenVerifier.verify(KAKAO_TOKEN)).thenReturn(new SocialIdentity(SocialProvider.KAKAO, subject, email, name));
     }
 
     private ResultActions googleLogin(String email) throws Exception {
@@ -260,6 +311,16 @@ class SocialLoginControllerTest {
             body.put("email", email);
         }
         return mockMvc.perform(post("/api/auth/social/google").contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(body)));
+    }
+
+    private ResultActions kakaoLogin(String email) throws Exception {
+        Map<String, String> body = new HashMap<>();
+        body.put("accessToken", KAKAO_TOKEN);
+        if (email != null) {
+            body.put("email", email);
+        }
+        return mockMvc.perform(post("/api/auth/social/kakao").contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(body)));
     }
 

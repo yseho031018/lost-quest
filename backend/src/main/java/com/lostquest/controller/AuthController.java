@@ -3,6 +3,7 @@ package com.lostquest.controller;
 import com.lostquest.dto.AuthUserResponse;
 import com.lostquest.dto.ChangePasswordRequest;
 import com.lostquest.dto.GoogleLoginRequest;
+import com.lostquest.dto.KakaoLoginRequest;
 import com.lostquest.dto.LoginRequest;
 import com.lostquest.dto.LoginResponse;
 import com.lostquest.dto.SignupRequest;
@@ -49,6 +50,12 @@ public class AuthController {
     @PostMapping("/social/google")
     public SocialLoginResponse googleLogin(@Valid @RequestBody GoogleLoginRequest request) {
         return socialLoginService.loginWithGoogle(request);
+    }
+
+    /** Signs in, or signs up, with a Kakao access token from the JS SDK. EMAIL_REQUIRED when Kakao gave no verified email. */
+    @PostMapping("/social/kakao")
+    public SocialLoginResponse kakaoLogin(@Valid @RequestBody KakaoLoginRequest request) {
+        return socialLoginService.loginWithKakao(request);
     }
 
     @GetMapping("/me")

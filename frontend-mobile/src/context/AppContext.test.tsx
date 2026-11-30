@@ -6,7 +6,7 @@ import { AppProvider, useApp } from './AppContext';
 import type { AuthUser } from '../services/authApi';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT=true;
 const mocks=vi.hoisted(()=>({restore:vi.fn(),login:vi.fn(),google:vi.fn(),activity:vi.fn(),items:vi.fn(),mark:vi.fn(),action:vi.fn()}));
-vi.mock('../services/authApi',()=>({restoreAuthSession:mocks.restore,login:mocks.login,googleLogin:mocks.google,signup:vi.fn()}));
+vi.mock('../services/authApi',()=>({restoreAuthSession:mocks.restore,login:mocks.login,googleLogin:mocks.google,kakaoLogin:vi.fn(),signup:vi.fn()}));
 vi.mock('../services/activityApi',()=>({loadActivity:mocks.activity,markActivityRead:mocks.mark,returnAction:mocks.action,createReturn:vi.fn(),describeActivityError:()=> '서버 기록을 불러오지 못했어요.'}));
 vi.mock('../services/itemApi',()=>({listAllServerItems:mocks.items}));
 const a:AuthUser={id:1,email:'a@example.com',nickname:'A',role:'USER',hasPassword:true};
