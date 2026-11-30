@@ -91,3 +91,15 @@ it('reveals the email and password form from 일반 로그인', async () => {
   expect(container.querySelector('#auth-password')).not.toBeNull();
   expect(container.querySelector('.auth-entry-kakao')).toBeNull();
 });
+
+it('lands on the home feed (/) by default when no returnTo query is provided', async () => {
+  act(() => root.unmount());
+  root = createRoot(container);
+  await act(async () => root.render(<MemoryRouter initialEntries={['/login']}><Routes>
+    <Route path="/login" element={<AuthPage />} />
+    <Route path="/" element={<p className="home-landed">홈 피드</p>} />
+  </Routes></MemoryRouter>));
+  app.loginWithGoogle.mockResolvedValue('SIGNED_IN');
+  await click('.fake-google');
+  expect(container.querySelector('.home-landed')?.textContent).toBe('홈 피드');
+});

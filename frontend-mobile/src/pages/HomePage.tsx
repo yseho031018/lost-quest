@@ -1,94 +1,269 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, BookOpen, ChevronDown, ChevronRight, ChevronUp, Gamepad2, Globe2, HeartHandshake, PackageSearch, ScanSearch, Search, ShieldCheck, Sparkles, UsersRound, Wallet } from 'lucide-react';
+import { Bell, ChevronDown, ChevronRight, Globe2, HeartHandshake, PackageSearch, RotateCcw, ScanSearch, Search, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useOptionalMatchNotifications } from '../context/MatchNotificationContext';
 import ItemCard from '../components/ItemCard';
+import { categories } from '../data/seed';
+import type { ReturnRequest } from '../types';
 
-/** Primary home shortcuts stay at four choices to reduce Hick load; the rest open under 더보기. */
-const primaryActions = [
-  { icon: PackageSearch, label: '내 물건 찾기', link: '/search?source=community&type=found', tone: 'blue' },
-  { icon: Wallet, label: '주인 찾기', link: '/search?source=community&type=lost', tone: 'mint' },
-  { icon: Sparkles, label: '매칭 추천', link: '/matches', tone: 'purple' },
-  { icon: ScanSearch, label: '사진으로 찾기', link: '/photo-search', tone: 'purple' },
-] as const;
+type FeedTypeFilter = 'all' | 'found' | 'lost';
 
-const moreActions = [
-  { icon: Globe2, label: '전국 검색', link: '/search?source=public&type=lost', tone: 'orange' },
-  { icon: UsersRound, label: '커뮤니티', link: '/community', tone: 'blue' },
-  { icon: Gamepad2, label: '탐정 게임', link: '/quest-game', tone: 'orange' },
-  { icon: BookOpen, label: '이용 안내', link: '/guide', tone: 'mint' },
-] as const;
-
-const popularKeywords = ['지갑', '이어폰', '스마트폰', '가방', '카드', '열쇠'];
+const INITIAL_FEED_SIZE = 12;
+const ACTIVE_RETURN_STATUSES = new Set<ReturnRequest['status']>(['pending', 'owner_verified', 'approved', 'qr_verified']);
 
 export default function HomePage() {
-  const { profile, items, isLoggedIn, itemsReady } = useApp();
+  const { items = [], requests = [], itemsReady } = useApp();
+  const matchNotifications = useOptionalMatchNotifications();
+  const unreadMatchCount = matchNotifications?.unreadCount ?? 0;
+
   const [query, setQuery] = useState('');
-  const [showMore, setShowMore] = useState(false);
+  const [typeFilter, setTypeFilter] = useState<FeedTypeFilter>('all');
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [visibleCount, setVisibleCount] = useState(INITIAL_FEED_SIZE);
   const navigate = useNavigate();
-  const search = (e: FormEvent) => { e.preventDefault(); navigate(`/search?q=${encodeURIComponent(query.trim())}`); };
-  const level = Math.floor(profile.xp / 100) + 1;
-  const progress = profile.xp % 100;
-  const recentItems = useMemo(() => items
-    .filter((item) => item.source !== 'public' && item.status !== 'returned')
-    .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
-    .slice(0, 8), [items]);
 
-  return <div className="home-app">
-    <section className="home-hero">
-      <p className="home-hero-greeting">{isLoggedIn ? `${profile.name}님, 반가워요` : '기술로 찾고, 마음으로 연결하다'}</p>
-      <h1>잃어버린 소중함,<br /><span>다시 만나는 여정.</span></h1>
-      <form className="home-search" onSubmit={search} role="search">
-        <Search size={20} aria-hidden="true" />
-        <input aria-label="찾고 있는 물건" value={query} onChange={e => setQuery(e.target.value)} placeholder="어떤 물건을 찾고 계신가요?" maxLength={100} />
-        <button type="submit" aria-label="물건 검색"><ArrowRight size={20} /></button>
-      </form>
-      <div className="home-keywords" aria-label="많이 찾는 물건">
-        {popularKeywords.map(k => <Link key={k} to={`/search?q=${encodeURIComponent(k)}`}>#{k}</Link>)}
+  const submitSearch = (event: FormEvent) => {
+    event.preventDefault();
+    const trimmed = query.trim();
+    const params = new URLSearchParams({ source: 'community' });
+    if (trimmed) params.set('q', trimmed);
+    if (typeFilter !== 'all') params.set('type', typeFilter);
+    if (categoryFilter) params.set('category', categoryFilter);
+    navigate(`/search?${params.toString()}`);
+  };
+
+  const selectType = (next: FeedTypeFilter) => {
+    setTypeFilter(next);
+    setVisibleCount(INITIAL_FEED_SIZE);
+  };
+
+  const selectCategory = (next: string) => {
+    setCategoryFilter((current) => (current === next ? '' : next));
+    setVisibleCount(INITIAL_FEED_SIZE);
+  };
+
+  const resetFilters = () => {
+    setTypeFilter('all');
+    setCategoryFilter('');
+    setVisibleCount(INITIAL_FEED_SIZE);
+  };
+
+  const communityItems = useMemo(
+    () =>
+      items
+        .filter((item) => item.source !== 'public' && item.status !== 'returned')
+        .sort((a, b) => (b.createdAt ?? b.date ?? '').localeCompare(a.createdAt ?? a.date ?? '')),
+    [items],
+  );
+
+  const categoryScopedItems = useMemo(
+    () => (categoryFilter ? communityItems.filter((item) => item.category === categoryFilter) : communityItems),
+    [communityItems, categoryFilter],
+  );
+
+  const foundCount = useMemo(
+    () => categoryScopedItems.filter((item) => item.type === 'found').length,
+    [categoryScopedItems],
+  );
+
+  const lostCount = useMemo(
+    () => categoryScopedItems.filter((item) => item.type === 'lost').length,
+    [categoryScopedItems],
+  );
+
+  const filteredItems = useMemo(
+    () => (typeFilter === 'all' ? categoryScopedItems : categoryScopedItems.filter((item) => item.type === typeFilter)),
+    [categoryScopedItems, typeFilter],
+  );
+
+  const visibleItems = useMemo(() => filteredItems.slice(0, visibleCount), [filteredItems, visibleCount]);
+
+  const activeReturns = useMemo(
+    () => requests.filter((request) => ACTIVE_RETURN_STATUSES.has(request.status)),
+    [requests],
+  );
+
+  const detailSearchTo = useMemo(() => {
+    const params = new URLSearchParams({ source: 'community' });
+    if (typeFilter !== 'all') params.set('type', typeFilter);
+    if (categoryFilter) params.set('category', categoryFilter);
+    return `/search?${params.toString()}`;
+  }, [typeFilter, categoryFilter]);
+
+  const hasMore = filteredItems.length > visibleCount;
+  const isInitialLoading = itemsReady === false && communityItems.length === 0;
+  const hasActiveFilter = typeFilter !== 'all' || categoryFilter !== '';
+
+  return (
+    <div className="home-app">
+      <h1 className="sr-only">LOST QUEST 물품 피드</h1>
+
+      <section className="home-top-search" aria-label="빠른 물건 검색">
+        <form className="home-search-bar" onSubmit={submitSearch} role="search">
+          <Search size={18} aria-hidden="true" />
+          <input
+            aria-label="찾고 있는 물건"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="물품명, 장소, 특징으로 검색"
+            maxLength={100}
+          />
+          {query && (
+            <button type="button" className="home-search-clear" aria-label="검색어 지우기" onClick={() => setQuery('')}>
+              <X size={16} aria-hidden="true" />
+            </button>
+          )}
+        </form>
+        <Link to="/photo-search" className="home-photo-btn" aria-label="사진으로 찾기" title="AI 사진으로 찾기">
+          <ScanSearch size={20} strokeWidth={1.9} aria-hidden="true" />
+          <span>사진검색</span>
+        </Link>
+      </section>
+
+      {activeReturns.length > 0 ? (
+        <Link
+          to={activeReturns.length === 1 ? `/returns/${activeReturns[0].id}` : '/mypage?tab=returns'}
+          className="home-status-strip tone-return"
+        >
+          <HeartHandshake size={16} aria-hidden="true" />
+          <span>
+            진행 중인 반환 <strong>{activeReturns.length}건</strong>이 있어요
+          </span>
+          <span className="home-status-cta">
+            확인 <ChevronRight size={14} aria-hidden="true" />
+          </span>
+        </Link>
+      ) : unreadMatchCount > 0 ? (
+        <Link to="/mypage?tab=notifications" className="home-status-strip tone-match">
+          <Bell size={16} aria-hidden="true" />
+          <span>
+            새로운 매칭 후보 <strong>{unreadMatchCount > 99 ? '99+' : `${unreadMatchCount}건`}</strong>이 도착했어요
+          </span>
+          <span className="home-status-cta">
+            보기 <ChevronRight size={14} aria-hidden="true" />
+          </span>
+        </Link>
+      ) : null}
+
+      <div className="home-filter-bar" role="region" aria-label="피드 필터">
+        <div className="home-type-tabs" role="group" aria-label="물품 구분">
+          <button
+            type="button"
+            className={typeFilter === 'all' ? 'active' : ''}
+            aria-pressed={typeFilter === 'all'}
+            onClick={() => selectType('all')}
+          >
+            전체 <b>{categoryScopedItems.length}</b>
+          </button>
+          <button
+            type="button"
+            className={typeFilter === 'found' ? 'active' : ''}
+            aria-pressed={typeFilter === 'found'}
+            onClick={() => selectType('found')}
+          >
+            주인 찾아요 <b>{foundCount}</b>
+          </button>
+          <button
+            type="button"
+            className={typeFilter === 'lost' ? 'active' : ''}
+            aria-pressed={typeFilter === 'lost'}
+            onClick={() => selectType('lost')}
+          >
+            찾고 있어요 <b>{lostCount}</b>
+          </button>
+        </div>
+
+        <div className="home-category-chips" role="group" aria-label="물품 카테고리">
+          <button
+            type="button"
+            className={categoryFilter === '' ? 'active' : ''}
+            aria-pressed={categoryFilter === ''}
+            onClick={() => {
+              setCategoryFilter('');
+              setVisibleCount(INITIAL_FEED_SIZE);
+            }}
+          >
+            전체
+          </button>
+          {categories.map((category) => (
+            <button
+              key={category}
+              type="button"
+              className={categoryFilter === category ? 'active' : ''}
+              aria-pressed={categoryFilter === category}
+              onClick={() => selectCategory(category)}
+            >
+              {category}
+            </button>
+          ))}
+        </div>
       </div>
-    </section>
 
-    <section className="home-section">
-      <nav className="home-quick-grid" aria-label="빠른 메뉴">
-        {primaryActions.map(({ icon: Icon, label, link, tone }) => <Link key={link} to={link}><span className={`home-quick-icon tone-${tone}`}><Icon size={24} strokeWidth={1.8} aria-hidden="true" /></span>{label}</Link>)}
-      </nav>
-      <button type="button" className="home-quick-more" aria-expanded={showMore} onClick={() => setShowMore((open) => !open)}>
-        {showMore ? <>접기 <ChevronUp size={16} aria-hidden="true" /></> : <>더보기 <ChevronDown size={16} aria-hidden="true" /></>}
-      </button>
-      {showMore && <nav className="home-quick-grid home-quick-more-grid" aria-label="추가 메뉴">
-        {moreActions.map(({ icon: Icon, label, link, tone }) => <Link key={link} to={link}><span className={`home-quick-icon tone-${tone}`}><Icon size={24} strokeWidth={1.8} aria-hidden="true" /></span>{label}</Link>)}
-      </nav>}
-    </section>
+      <section className="home-feed-section" aria-label="실시간 등록 물품">
+        <div className="home-feed-toolbar">
+          <p className="home-feed-count">
+            최근 등록순 <strong>{filteredItems.length}</strong>건
+          </p>
+          <Link to="/search?source=public&type=lost" className="home-police-link">
+            <Globe2 size={14} aria-hidden="true" />
+            경찰청 전국조회
+            <ChevronRight size={14} aria-hidden="true" />
+          </Link>
+        </div>
 
-    <Link to="/mypage" className="home-section home-quest-card">
-      <span className="home-quest-level">Lv.{level}</span>
-      <span className="home-quest-copy">
-        <small>나의 친절 퀘스트</small>
-        <strong>{isLoggedIn ? profile.name : '로그인하고 경험치를 모아요'}</strong>
-        <span className="progress-track" role="progressbar" aria-label="다음 레벨까지 경험치" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{ width: `${progress}%` }} /></span>
-        <small>{progress} / 100 XP · 반환하면 +50 XP</small>
-      </span>
-      <ChevronRight size={20} aria-hidden="true" />
-    </Link>
-
-    <section className="home-section">
-      <div className="home-section-heading"><h2>최근 등록된 물건</h2><Link to="/search">전체 보기<ChevronRight size={15} aria-hidden="true" /></Link></div>
-      {recentItems.length
-        ? <div className="home-recent-scroller">{recentItems.map(item => <ItemCard key={item.id} item={item} />)}</div>
-        : itemsReady === false
-          ? <div className="home-recent-scroller" role="status" aria-label="최근 등록된 물건을 불러오는 중">{[0, 1, 2].map(key => <span key={key} className="home-recent-skeleton" />)}</div>
-          : <div className="home-recent-empty"><PackageSearch size={28} aria-hidden="true" /><p>아직 등록된 물건이 없어요.<br />첫 번째 물건을 등록해 보세요.</p><Link className="button button-primary" to="/register">물품 등록하기</Link></div>}
-    </section>
-
-    <Link to="/photo-search" className="home-section home-ai-banner">
-      <span className="home-ai-icon"><ScanSearch size={28} strokeWidth={1.5} aria-hidden="true" /></span>
-      <span className="home-ai-copy"><small>로그인 없이 · 브라우저에서 실행하는 AI</small><strong>사진 한 장으로 주운 물건을 찾아보세요</strong><span>사진은 외부로 보내지 않아요</span></span>
-      <ArrowRight size={20} aria-hidden="true" />
-    </Link>
-
-    <section className="home-section home-trust-list" aria-label="LOST QUEST의 약속">
-      <div><ShieldCheck size={18} aria-hidden="true" /><span><strong>비공개 특징으로 소유 확인</strong>등록자만 아는 단서로 주인을 확인해요</span></div>
-      <div><HeartHandshake size={18} aria-hidden="true" /><span><strong>돌려주면 쌓이는 경험치</strong>반환 활동으로 업적을 모아요</span></div>
-    </section>
-  </div>;
+        {isInitialLoading ? (
+          <div className="items-grid home-feed-grid" role="status" aria-label="등록된 물건을 불러오는 중">
+            {[0, 1, 2, 3].map((key) => (
+              <span key={key} className="home-feed-skeleton" />
+            ))}
+          </div>
+        ) : visibleItems.length > 0 ? (
+          <>
+            <div className="items-grid home-feed-grid">
+              {visibleItems.map((item) => (
+                <ItemCard key={item.id} item={item} />
+              ))}
+            </div>
+            <div className="home-feed-footer">
+              {hasMore && (
+                <button
+                  type="button"
+                  className="button button-secondary home-load-more"
+                  onClick={() => setVisibleCount((count) => count + INITIAL_FEED_SIZE)}
+                >
+                  물품 더 보기 ({visibleItems.length}/{filteredItems.length})
+                  <ChevronDown size={16} aria-hidden="true" />
+                </button>
+              )}
+              <Link to={detailSearchTo} className="home-detail-search-link">
+                지역·날짜 상세 조건으로 더 찾아보기
+                <ChevronRight size={16} aria-hidden="true" />
+              </Link>
+            </div>
+          </>
+        ) : hasActiveFilter && communityItems.length > 0 ? (
+          <div className="home-feed-empty">
+            <PackageSearch size={28} aria-hidden="true" />
+            <p>선택한 조건에 맞는 물건이 아직 없어요.</p>
+            <button type="button" className="button button-secondary" onClick={resetFilters}>
+              <RotateCcw size={15} aria-hidden="true" />
+              필터 초기화
+            </button>
+          </div>
+        ) : (
+          <div className="home-feed-empty">
+            <PackageSearch size={28} aria-hidden="true" />
+            <p>
+              아직 등록된 물건이 없어요.
+              <br />첫 번째 분실·습득물을 등록해 보세요.
+            </p>
+            <Link className="button button-primary" to="/register">
+              물품 등록하기
+            </Link>
+          </div>
+        )}
+      </section>
+    </div>
+  );
 }

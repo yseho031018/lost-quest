@@ -93,3 +93,7 @@ export function useMatchNotifications(): MatchNotificationValue {
   if (!context) throw new Error('useMatchNotifications must be used within MatchNotificationProvider');
   return context;
 }
+
+export function useOptionalMatchNotifications(): MatchNotificationValue | null {
+  return useContext(MatchNotificationContext);
+}
