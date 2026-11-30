@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lostquest.entity.SocialProvider;
 import com.lostquest.exception.AuthenticationFailedException;
 import com.lostquest.exception.SocialLoginUnavailableException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -28,6 +29,7 @@ public class KakaoAccessTokenVerifier {
     private final HttpClient httpClient;
     private final URI userMeUri;
 
+    @Autowired
     public KakaoAccessTokenVerifier(ObjectMapper objectMapper) {
         this(objectMapper, HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(5))
