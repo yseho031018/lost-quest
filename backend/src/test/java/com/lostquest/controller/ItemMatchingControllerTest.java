@@ -139,11 +139,11 @@ class ItemMatchingControllerTest {
     @DisplayName("주인: LOST QUEST 후보를 점수순으로, 항목 점수·이유·출처와 함께 반환. 경찰청 실패는 출처 상태로만 표시")
     void ownerGetsRankedMatches() throws Exception {
         FoundItem exact = found(finder, "검은 지갑 주웠어요", "지갑", "검정색", LOST.plusDays(1), "서울", FoundItemStatus.STORED);
+        FoundItem beforeLoss = found(finder, "분실 전 습득", "지갑", "검정", LOST.minusDays(1), "서울", FoundItemStatus.STORED);
         FoundItem otherRegion = found(finder, "지갑 습득", "지갑", "검정", LOST.plusDays(5), "부산", FoundItemStatus.STORED);
         found(finder, "흰색 이어폰", "전자기기", "흰색", LOST.plusDays(1), "경기", FoundItemStatus.STORED); // 18 < 30
         found(finder, "반환된 지갑", "지갑", "검정", LOST, "서울", FoundItemStatus.RETURNED);             // not STORED
-        found(finder, "분실 전 습득", "지갑", "검정", LOST.minusDays(1), "서울", FoundItemStatus.STORED);  // before loss
-        found(finder, "한참 뒤 습득", "지갑", "검정", LOST.plusDays(31), "서울", FoundItemStatus.STORED);  // outside window
+        found(finder, "한참 뒤 습득", "지갑", "검정", LOST.plusDays(31), "서울", FoundItemStatus.STORED);  // outside forward window
         found(owner, "내가 등록한 습득물", "지갑", "검정", LOST, "서울", FoundItemStatus.STORED);          // own item
 
         JsonNode body = json(getMatches(wallet.getId(), ownerToken, "")
@@ -154,7 +154,7 @@ class ItemMatchingControllerTest {
                 .andExpect(jsonPath("$.limit").value(10)));
 
         JsonNode matches = body.get("matches");
-        assertThat(matches).hasSize(2);
+        assertThat(matches).hasSize(3);
         JsonNode first = matches.get(0);
         assertThat(first.get("id").asText()).isEqualTo("LOST_QUEST:" + exact.getId());
         assertThat(first.get("source").asText()).isEqualTo("LOST_QUEST");
@@ -166,9 +166,15 @@ class ItemMatchingControllerTest {
                 .containsExactly("같은 분류(지갑)", "같은 지역(서울)", "같은 색상(검정색)", "분실 1일 후 습득");
 
         JsonNode second = matches.get(1);
-        assertThat(second.get("id").asText()).isEqualTo("LOST_QUEST:" + otherRegion.getId());
-        assertThat(second.get("score").asInt()).isEqualTo(35 + 0 + 20 + 12);
-        assertThat(second.get("reasons")).extracting(JsonNode::asText).doesNotContain("같은 지역(부산)");
+        assertThat(second.get("id").asText()).isEqualTo("LOST_QUEST:" + beforeLoss.getId());
+        assertThat(second.get("score").asInt()).isEqualTo(35 + 25 + 20 + 12); // 1 day before → date 12
+        assertThat(second.get("reasons")).extracting(JsonNode::asText)
+                .contains("분실 1일 전 습득");
+
+        JsonNode third = matches.get(2);
+        assertThat(third.get("id").asText()).isEqualTo("LOST_QUEST:" + otherRegion.getId());
+        assertThat(third.get("score").asInt()).isEqualTo(35 + 0 + 20 + 12);
+        assertThat(third.get("reasons")).extracting(JsonNode::asText).doesNotContain("같은 지역(부산)");
 
         for (JsonNode match : matches) {
             int sum = 0;
@@ -195,7 +201,7 @@ class ItemMatchingControllerTest {
         JsonNode sources = body.get("sources");
         assertThat(sources.get(0).get("source").asText()).isEqualTo("LOST_QUEST");
         assertThat(sources.get(0).get("status").asText()).isEqualTo("OK");
-        assertThat(sources.get(0).get("candidateCount").asInt()).isEqualTo(3);
+        assertThat(sources.get(0).get("candidateCount").asInt()).isEqualTo(4); // includes below-floor earphones before ranking
         assertThat(sources.get(1).get("source").asText()).isEqualTo("POLICE");
         assertThat(sources.get(1).get("status").asText()).isEqualTo("UNAVAILABLE");
         assertThat(sources.get(1).get("message").asText()).isNotBlank().doesNotContain("serviceKey").doesNotContain("http");

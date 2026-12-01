@@ -36,8 +36,10 @@ public class PoliceCandidateCollector {
     private static final Logger log = LoggerFactory.getLogger(PoliceCandidateCollector.class);
     private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
 
-    /** Found dates searched: from the lost date up to this many days later (and never after today). */
+    /** Found dates searched after the lost date (and never after today). */
     public static final int WINDOW_DAYS = 14;
+    /** Also search found dates this many days before the lost date. */
+    public static final int LOOKBACK_DAYS = 14;
     /** One page per query; equals the page-size cap of the public police list API in LOST QUEST. */
     public static final int PAGE_SIZE = 50;
     /** A LOST QUEST region can denote two 경찰청 regions (e.g. 광주 → 광주광역시, 전남광주통합특별시). */
@@ -89,11 +91,12 @@ public class PoliceCandidateCollector {
 
     private SourceResult query(MatchTarget target, boolean byItemKind) {
         LocalDate today = LocalDate.now(clock);
-        LocalDate from = target.lostDate();
-        if (from == null || from.isAfter(today)) {
+        LocalDate lostDate = target.lostDate();
+        if (lostDate == null || lostDate.isAfter(today)) {
             return SourceResult.skipped(MatchSource.POLICE, "분실일을 확인할 수 없어 경찰청 습득물을 검색하지 않았습니다.");
         }
-        LocalDate plusWindow = from.plusDays(WINDOW_DAYS);
+        LocalDate from = lostDate.minusDays(LOOKBACK_DAYS);
+        LocalDate plusWindow = lostDate.plusDays(WINDOW_DAYS);
         LocalDate to = plusWindow.isAfter(today) ? today : plusWindow;
 
         PoliceCodes codes;

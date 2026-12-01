@@ -32,8 +32,10 @@ public class MatchingService {
     public static final int MIN_SCORE = 30;
     public static final int DEFAULT_LIMIT = 10;
     public static final int MAX_LIMIT = 20;
-    /** LOST QUEST found items searched: found from the lost date up to this many days later. */
+    /** LOST QUEST found items searched after the lost date (inclusive of the lost day). */
     public static final int LOST_QUEST_WINDOW_DAYS = 30;
+    /** Also include found items registered up to this many days before the lost date. */
+    public static final int LOST_QUEST_LOOKBACK_DAYS = 30;
 
     private final LostItemRepository lostItemRepository;
     private final FoundItemRepository foundItemRepository;
@@ -103,9 +105,11 @@ public class MatchingService {
             return SourceResult.skipped(MatchSource.LOST_QUEST, "분실일을 확인할 수 없어 LOST QUEST 습득물을 검색하지 않았습니다.");
         }
         try {
+            LocalDate windowStart = from.minusDays(LOST_QUEST_LOOKBACK_DAYS);
+            LocalDate windowEnd = from.plusDays(LOST_QUEST_WINDOW_DAYS);
             List<MatchCandidate> candidates = foundItemRepository
                     .findTop200ByHiddenFalseAndStatusAndFoundDateBetweenAndUser_IdNotOrderByFoundDateAscIdAsc(
-                            FoundItemStatus.STORED, from, from.plusDays(LOST_QUEST_WINDOW_DAYS), callerId)
+                            FoundItemStatus.STORED, windowStart, windowEnd, callerId)
                     .stream().map(MatchingService::toCandidate).toList();
             return SourceResult.ok(MatchSource.LOST_QUEST, candidates);
         } catch (DataAccessException ex) {

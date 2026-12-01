@@ -170,9 +170,9 @@ class MatchNotificationControllerTest {
     @Test
     @DisplayName("알림 기준 미달·기간 밖·습득자 본인 분실물은 알림 없음")
     void noNotificationBelowThresholdOrOwnItem() throws Exception {
-        registerFound(finderToken, "흰색 이어폰", "전자기기", "흰색", LOST.plusDays(1), "서울");   // 25 + 18 = 43 < 70
-        registerFound(finderToken, "지갑 습득", "지갑", "빨강", LOST.plusDays(4), "부산");         // 35 + 12 = 47 < 70
-        registerFound(finderToken, "분실 전 습득", "지갑", "검정", LOST.minusDays(1), "서울");      // before the loss
+        registerFound(finderToken, "흰색 이어폰", "전자기기", "흰색", LOST.plusDays(1), "서울");   // 25 + 18 = 43 < 55
+        registerFound(finderToken, "지갑 습득", "지갑", "빨강", LOST.plusDays(4), "부산");         // 35 + 12 = 47 < 55
+        registerFound(finderToken, "분실 전 습득", "지갑", "빨강", LOST.minusDays(1), "부산");    // 35 + 12 = 47 < 55 (lookback window)
         registerFound(ownerToken, "내가 주운 지갑", "지갑", "검정", LOST, "서울");                 // owner's own found item
         assertThat(notificationRepository.count()).isZero();
     }

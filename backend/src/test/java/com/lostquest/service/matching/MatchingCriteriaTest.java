@@ -129,15 +129,19 @@ class MatchingCriteriaTest {
     }
 
     @ParameterizedTest(name = "found {0} days after loss = {1} points")
-    @CsvSource({"0,20", "1,18", "3,18", "4,12", "7,12", "8,6", "14,6", "15,0", "40,0", "-1,0", "-30,0"})
+    @CsvSource({"0,20", "1,18", "3,18", "4,12", "7,12", "8,6", "14,6", "15,0", "40,0", "-1,12", "-3,12", "-4,6", "-7,6", "-8,0", "-30,0"})
     void datePolicy(int days, int points) {
         CriterionResult result = date.evaluate(target("지갑", "검정", "서울", LOST), lq(1, "지갑", "검정", "서울", LOST.plusDays(days)));
         assertThat(result.points()).isEqualTo(points);
         if (points == 0) {
             assertThat(result.outcome()).isEqualTo(CriterionResult.Outcome.MISMATCH);
             assertThat(result.reason()).isNull();
+        } else if (days == 0) {
+            assertThat(result.reason()).isEqualTo("분실 당일 습득");
+        } else if (days > 0) {
+            assertThat(result.reason()).isEqualTo("분실 " + days + "일 후 습득");
         } else {
-            assertThat(result.reason()).isEqualTo(days == 0 ? "분실 당일 습득" : "분실 " + days + "일 후 습득");
+            assertThat(result.reason()).isEqualTo("분실 " + (-days) + "일 전 습득");
         }
     }
 
