@@ -38,8 +38,8 @@ class MatchingEngineTest {
     @DisplayName("완전 일치 100점, 전혀 다르면 0점")
     void boundaries() {
         assertThat(engine.score(wallet, lq(1, "지갑", "검정색", "서울", LOST)).score()).isEqualTo(100);
-        assertThat(engine.score(wallet, lq(2, "가방", "흰색", "부산", LOST.minusDays(1))).score()).isZero();
-        assertThat(engine.score(wallet, lq(2, "가방", "흰색", "부산", LOST.minusDays(1))).reasons()).isEmpty();
+        assertThat(engine.score(wallet, lq(2, "가방", "흰색", "부산", LOST.minusDays(20))).score()).isZero();
+        assertThat(engine.score(wallet, lq(2, "가방", "흰색", "부산", LOST.minusDays(20))).reasons()).isEmpty();
     }
 
     @Test

@@ -7,8 +7,9 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 
 /**
- * Found date close after the lost date. Policy (days from lost date to found date):
- * same day 20, 1–3 days 18, 4–7 days 12, 8–14 days 6, 15+ days 0. Found before it was lost: 0 (MISMATCH).
+ * Found date close to the lost date. Policy (days from lost date to found date):
+ * same day 20, 1–3 days after 18, 4–7 after 12, 8–14 after 6, 15+ after 0;
+ * 1–3 days before 12, 4–7 before 6, earlier before 0.
  * A missing date is UNKNOWN rather than a failure of the whole recommendation.
  */
 @Component
@@ -40,7 +41,14 @@ public class DateCriterion implements MatchCriterion {
         if (points == 0) {
             return CriterionResult.mismatch(MAX_POINTS);
         }
-        String reason = days == 0 ? "분실 당일 습득" : "분실 " + days + "일 후 습득";
+        String reason;
+        if (days == 0) {
+            reason = "분실 당일 습득";
+        } else if (days > 0) {
+            reason = "분실 " + days + "일 후 습득";
+        } else {
+            reason = "분실 " + (-days) + "일 전 습득";
+        }
         return CriterionResult.awarded(points, MAX_POINTS, reason);
     }
 
@@ -51,6 +59,13 @@ public class DateCriterion implements MatchCriterion {
 
     static int pointsFor(long days) {
         if (days < 0) {
+            long before = -days;
+            if (before <= 3) {
+                return POINTS_WITHIN_7_DAYS;
+            }
+            if (before <= 7) {
+                return POINTS_WITHIN_14_DAYS;
+            }
             return 0;
         }
         if (days == 0) {

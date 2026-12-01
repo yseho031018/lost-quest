@@ -233,8 +233,10 @@ public class MatchNotificationService {
                 return;
             }
             MatchCandidate candidate = MatchingService.toCandidate(found);
+            // Inverse of MatchingService's [lost − lookback, lost + window]: lost dates that can see this found date.
             List<LostItem> lostItems = lostItemRepository.findMatchTargets(LostItemStatus.LOST,
-                    found.getFoundDate().minusDays(MatchingService.LOST_QUEST_WINDOW_DAYS), found.getFoundDate(),
+                    found.getFoundDate().minusDays(MatchingService.LOST_QUEST_WINDOW_DAYS),
+                    found.getFoundDate().plusDays(MatchingService.LOST_QUEST_LOOKBACK_DAYS),
                     event.finderId(), PageRequest.of(0, MAX_EVENT_TARGETS));
             int created = 0;
             for (LostItem lostItem : lostItems) {

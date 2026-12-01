@@ -109,7 +109,7 @@ class PoliceCandidateCollectorTest {
             assertThat(call.filter().category()).isEqualTo("PRH000");
             assertThat(call.filter().subCategory()).isNull();
             assertThat(call.filter().color()).isNull();
-            assertThat(call.from()).isEqualTo(LocalDate.of(2026, 9, 10));
+            assertThat(call.from()).isEqualTo(LocalDate.of(2026, 8, 27)); // lost − 14 lookback
             assertThat(call.to()).isEqualTo(LocalDate.of(2026, 9, 24));
             assertThat(call.size()).isEqualTo(PoliceCandidateCollector.PAGE_SIZE);
         });
@@ -144,7 +144,7 @@ class PoliceCandidateCollectorTest {
     void windowEndsToday() {
         collector.collect(target("지갑", "서울", TODAY.minusDays(3)));
         assertThat(items.calls).allSatisfy(call -> {
-            assertThat(call.from()).isEqualTo(TODAY.minusDays(3));
+            assertThat(call.from()).isEqualTo(TODAY.minusDays(3 + PoliceCandidateCollector.LOOKBACK_DAYS));
             assertThat(call.to()).isEqualTo(TODAY);
         });
     }
